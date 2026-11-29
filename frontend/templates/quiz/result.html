@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Results: {{ review.quiz_title }} – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Practice & Quiz / Results{% endblock %}
+
+{% block content %}
+<div style="max-width: 900px; margin: 0 auto; padding-bottom: 3rem;">
+
+  <!-- Result Banner Card -->
+  <div class="card" style="padding: 2rem; margin-bottom: 1.5rem; text-align: center; border-top: 4px solid {% if review.percentage >= 80 %}var(--success-color, #10B981){% elif review.percentage >= 60 %}var(--info-color, #3B82F6){% elif review.percentage >= 40 %}var(--warning-color, #F59E0B){% else %}var(--danger-color, #EF4444){% endif %};">
+    <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.25rem;">
+      {{ review.subject_name }}
+    </div>
+    <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem;">
+      {{ review.quiz_title }}
+    </h2>
+    <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;">
+      Attempted on {{ review.attempted_at[:16] if review.attempted_at else 'Recent' }}
+      {% if review.time_spent_seconds %} • Duration: {{ review.time_spent_seconds // 60 }}m {{ review.time_spent_seconds % 60 }}s{% endif %}
+    </div>
+
+    <!-- Score Circle / Badge -->
+    <div style="display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 140px; height: 140px; border-radius: 50%; background: var(--bg-hover); border: 4px solid {% if review.percentage >= 80 %}#10B981{% elif review.percentage >= 60 %}#3B82F6{% elif review.percentage >= 40 %}#F59E0B{% else %}#EF4444{% endif %}; margin-bottom: 1.25rem;">
+      <div style="font-size: 2.2rem; font-weight: 800; color: var(--text-primary); line-height: 1;">
+        {{ review.percentage }}%
+      </div>
+      <div style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-top: 0.25rem;">
+        {{ review.score }}/{{ review.total_possible }} pts
+      </div>
+    </div>
+
+    <div>
+      <span class="badge {% if review.percentage >= 80 %}badge-success{% elif review.percentage >= 60 %}badge-info{% elif review.percentage >= 40 %}badge-warning{% else %}badge-danger{% endif %}" style="font-size: 0.85rem; padding: 0.35rem 0.85rem;">
+        {% if review.percentage >= 80 %}Mastery Level: Strong (Ready for Exam)
+        {% elif review.percentage >= 60 %}Mastery Level: Developing
+        {% elif review.percentage >= 40 %}Mastery Level: Weak Concept Area
+        {% else %}Mastery Level: Needs Urgent Attention
+        {% endif %}
+      </span>
+    </div>
+
+    <div style="display: flex; justify-content: center; gap: 0.75rem; margin-top: 1.5rem; flex-wrap: wrap;">
+      <a href="{{ url_for('main.quiz_take', quiz_id=review.quiz_id) }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        <svg style="width: 15px; height: 15px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Retake Quiz
+      </a>
+      <a href="{{ url_for('main.weak_topics') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        <svg style="width: 15px; height: 15px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        View Weak Topics Radar
+      </a>
+      <a href="{{ url_for('main.planner') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        <svg style="width: 15px; height: 15px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        Study Planner
+      </a>
+      <a href="{{ url_for('main.quiz') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+        All Quizzes &rarr;
+      </a>
+    </div>
+  </div>
+
+  <!-- Performance Breakdown: Topics & Difficulty -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+    <!-- Topic Breakdown -->
+    {% if review.topic_breakdown %}
+    <div class="card" style="padding: 1.25rem;">
+      <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.85rem;">
+        Topic Performance
+      </h3>
+      <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+        {% for tb in review.topic_breakdown %}
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+            <span style="font-weight: 600; color: var(--text-primary);">{{ tb.topic_title }}</span>
+            <span style="font-weight: 700; color: var(--text-secondary);">{{ tb.percentage }}% ({{ tb.score }}/{{ tb.total }})</span>
+          </div>
+          <div style="height: 6px; background: var(--bg-hover); border-radius: 3px; overflow: hidden;">
+            <div style="height: 100%; width: {{ tb.percentage }}%; background: {% if tb.percentage >= 80 %}#10B981{% elif tb.percentage >= 60 %}#3B82F6{% elif tb.percentage >= 40 %}#F59E0B{% else %}#EF4444{% endif %};"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Difficulty Breakdown -->
+    {% if review.difficulty_breakdown %}
+    <div class="card" style="padding: 1.25rem;">
+      <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.85rem;">
+        Difficulty Breakdown
+      </h3>
+      <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+        {% for db in review.difficulty_breakdown %}
+        <div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem;">
+            <span style="font-weight: 600; text-transform: capitalize; color: var(--text-primary);">{{ db.difficulty }} Questions</span>
+            <span style="font-weight: 700; color: var(--text-secondary);">{{ db.percentage }}% ({{ db.score }}/{{ db.total }})</span>
+          </div>
+          <div style="height: 6px; background: var(--bg-hover); border-radius: 3px; overflow: hidden;">
+            <div style="height: 100%; width: {{ db.percentage }}%; background: {% if db.percentage >= 80 %}#10B981{% elif db.percentage >= 60 %}#3B82F6{% elif db.percentage >= 40 %}#F59E0B{% else %}#EF4444{% endif %};"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Question-by-Question Detailed Review -->
+  <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem;">
+    Detailed Question Review & Model Answers
+  </h3>
+
+  <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+    {% for resp in review.responses %}
+    <div class="card" style="padding: 1.5rem; border-left: 4px solid {% if resp.is_correct %}var(--success-color, #10B981){% elif resp.score_awarded > 0 %}var(--warning-color, #F59E0B){% else %}var(--danger-color, #EF4444){% endif %};">
+      
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+        <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">
+          Question {{ loop.index }}
+        </span>
+        <div style="display: flex; align-items: center; gap: 0.5rem;">
+          <span class="badge {% if resp.is_correct %}badge-success{% elif resp.score_awarded > 0 %}badge-warning{% else %}badge-danger{% endif %}">
+            {% if resp.is_correct %}Correct ({{ resp.score_awarded }}/{{ resp.points }} pts)
+            {% elif resp.score_awarded > 0 %}Partial Credit ({{ resp.score_awarded }}/{{ resp.points }} pts)
+            {% else %}Incorrect (0/{{ resp.points }} pts)
+            {% endif %}
+          </span>
+        </div>
+      </div>
+
+      <div style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 1rem; line-height: 1.45;">
+        {{ resp.question_text }}
+      </div>
+
+      <!-- Student's Answer -->
+      <div style="margin-bottom: 0.75rem; padding: 0.75rem 1rem; background: var(--bg-hover); border-radius: var(--radius-sm);">
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.25rem;">
+          Your Answer
+        </div>
+        <div style="font-size: 0.92rem; color: {% if resp.is_correct %}var(--success-color, #10B981){% else %}var(--text-primary){% endif %};">
+          {{ resp.student_answer or '(No answer provided)' }}
+        </div>
+      </div>
+
+      <!-- Correct / Model Answer (shown if not fully correct or for confirmation) -->
+      {% if not resp.is_correct or resp.model_answer or resp.correct_answer %}
+      <div style="margin-bottom: 0.75rem; padding: 0.75rem 1rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: var(--radius-sm);">
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #10B981; margin-bottom: 0.25rem;">
+          Model / Correct Answer
+        </div>
+        <div style="font-size: 0.92rem; color: var(--text-primary);">
+          {{ resp.model_answer or resp.correct_answer }}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Explanation & Feedback -->
+      {% if resp.feedback or resp.explanation %}
+      <div style="padding: 0.75rem 1rem; background: rgba(99, 102, 241, 0.06); border-radius: var(--radius-sm); border-left: 3px solid var(--primary-600); margin-top: 0.5rem;">
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--primary-600); margin-bottom: 0.2rem;">
+          Concept Explanation & Evaluation Feedback
+        </div>
+        <div style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.45;">
+          {{ resp.feedback or resp.explanation }}
+        </div>
+      </div>
+      {% endif %}
+
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}

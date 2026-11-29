@@ -1,0 +1,364 @@
+{% extends "base.html" %}
+
+{% block title %}Adaptive Study Planner – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Study Planner{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto; padding-bottom: 3rem;">
+
+  <!-- Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Adaptive Personalised Study Planner
+      </h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);">
+        Balanced timetable mapping high-yield syllabus concepts and weak topics to your daily revision hours.
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="{{ url_for('main.planner_create') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Study Plan
+      </a>
+    </div>
+  </div>
+
+  {% if active_plan and plan_details %}
+  <!-- Phase 6: Exam Countdown & Urgency Banner -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <!-- Countdown Card -->
+    <div class="card" style="padding: 1.15rem 1.25rem; display: flex; align-items: center; gap: 1rem; border-left: 4px solid {% if planner_meta.urgency == 'urgent' %}#ef4444{% elif planner_meta.urgency == 'crunch' %}#f59e0b{% else %}#6366f1{% endif %};">
+      <div style="width: 44px; height: 44px; border-radius: 50%; background: {% if planner_meta.urgency == 'urgent' %}rgba(239, 68, 68, 0.12){% elif planner_meta.urgency == 'crunch' %}rgba(245, 158, 11, 0.12){% else %}rgba(99, 102, 241, 0.12){% endif %}; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+        ⏳
+      </div>
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+          Exam Countdown
+        </div>
+        <div style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary);">
+          {% if planner_meta.days_remaining is not none %}
+            {{ planner_meta.days_remaining }} Days Left
+          {% else %}
+            Upcoming
+          {% endif %}
+        </div>
+        <div style="font-size: 0.75rem; color: {% if planner_meta.urgency == 'urgent' %}#ef4444{% elif planner_meta.urgency == 'crunch' %}#f59e0b{% else %}#10b981{% endif %}; font-weight: 600;">
+          Target: {{ active_plan.exam_date }} ({% if planner_meta.urgency == 'urgent' %}🚨 Final Countdown{% elif planner_meta.urgency == 'crunch' %}⚡ Exam Crunch{% else %}🎯 On Track{% endif %})
+        </div>
+      </div>
+    </div>
+
+    <!-- Study Streak Card -->
+    <div class="card" style="padding: 1.15rem 1.25rem; display: flex; align-items: center; gap: 1rem; border-left: 4px solid #f97316;">
+      <div style="width: 44px; height: 44px; border-radius: 50%; background: rgba(249, 115, 22, 0.12); display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+        🔥
+      </div>
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+          Daily Study Streak
+        </div>
+        <div style="font-size: 1.35rem; font-weight: 800; color: var(--text-primary);">
+          {{ planner_meta.current_streak }} {{ 'Day' if planner_meta.current_streak == 1 else 'Days' }}
+        </div>
+        <div style="font-size: 0.75rem; color: var(--text-muted);">
+          Record: {{ planner_meta.longest_streak }} days • {% if planner_meta.is_active_today %}Completed today ✨{% else %}Pending today{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Strategy Card -->
+    <div class="card" style="padding: 1.15rem 1.25rem; display: flex; align-items: center; gap: 1rem; border-left: 4px solid #10b981;">
+      <div style="width: 44px; height: 44px; border-radius: 50%; background: rgba(16, 185, 129, 0.12); display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+        🧠
+      </div>
+      <div>
+        <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">
+          Engine Strategy
+        </div>
+        <div style="font-size: 1.1rem; font-weight: 800; color: var(--text-primary); text-transform: capitalize;">
+          {{ active_plan.plan_strategy.replace('_', ' ') if active_plan.plan_strategy else 'Spaced Repetition' }}
+        </div>
+        <div style="font-size: 0.75rem; color: #10b981; font-weight: 600;">
+          Dynamic Adaptive Scheduling Active
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 6: Missed Tasks Alert & 1-Click Rebalance -->
+  {% if missed_tasks and missed_tasks | length > 0 %}
+  <div class="card" style="padding: 1.15rem 1.5rem; margin-bottom: 1.75rem; background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.25); border-left: 5px solid #ef4444; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.2rem;">
+        <span style="font-size: 1.1rem;">⚠️</span>
+        <h4 style="font-size: 1rem; font-weight: 700; color: #b91c1c; margin: 0;">
+          {{ missed_tasks | length }} Study {{ 'Task' if missed_tasks | length == 1 else 'Tasks' }} Missed from Previous Days
+        </h4>
+      </div>
+      <p style="font-size: 0.83rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">
+        ExamPilot automatically balances your workload without overloading your daily hours. Click rebalance to distribute missed tasks across your upcoming study days.
+      </p>
+    </div>
+    <form method="POST" action="{{ url_for('main.planner_rebalance') }}" style="margin: 0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-primary" style="background: #ef4444; border-color: #ef4444; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem;">
+        <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        Auto Catch-Up & Rebalance Schedule
+      </button>
+    </form>
+  </div>
+  {% endif %}
+
+  <!-- Active Plan Meta Card -->
+  <div class="card" style="padding: 1.5rem 1.75rem; margin-bottom: 2rem; border-top: 4px solid var(--primary-600);">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+      <div>
+        <div style="font-size: 0.78rem; font-weight: 700; color: var(--primary-600); text-transform: uppercase; letter-spacing: 0.03em;">
+          Active Exam Preparation Plan
+        </div>
+        <h3 style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 0.2rem 0;">
+          {{ active_plan.title }}
+        </h3>
+        <div style="font-size: 0.85rem; color: var(--text-muted);">
+          Scope: <strong>{% if active_plan.scope_type == 'all_subjects' or not active_plan.subject_id %}All Enrolled Subjects (Comprehensive Multidisciplinary Plan){% else %}{{ active_plan.subject_name }}{% endif %}</strong> • Target Exam: <strong>{{ active_plan.exam_date }}</strong>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 1.5rem; align-items: center;">
+        <div style="text-align: right;">
+          <div style="font-size: 1.5rem; font-weight: 800; color: var(--text-primary);">
+            {{ plan_details.completed_tasks }}/{{ plan_details.total_tasks }}
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">Tasks Completed</div>
+        </div>
+        <div style="text-align: right;">
+          <div style="font-size: 1.5rem; font-weight: 800; color: var(--primary-600);">
+            {{ plan_details.completion_percentage }}%
+          </div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">Plan Progress</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Bar -->
+    <div style="height: 8px; background: var(--bg-hover); border-radius: 4px; overflow: hidden; margin-bottom: 0.85rem;">
+      <div style="height: 100%; width: {{ plan_details.completion_percentage }}%; background: #10B981; transition: width 0.3s ease;"></div>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--text-muted);">
+      <span>Daily Target: <strong>{{ active_plan.daily_target_hours or active_plan.daily_hours }} hrs/day</strong></span>
+      <span>Total Study Hours: <strong>{{ plan_details.total_hours }} hrs</strong></span>
+    </div>
+  </div>
+
+  <!-- Today's Schedule -->
+  <div style="margin-bottom: 2rem;">
+    <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
+      <svg style="width: 20px; height: 20px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      Today's Study Schedule ({{ today_tasks | length }})
+    </h3>
+
+    {% if today_tasks %}
+    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+      {% for t in today_tasks %}
+      <div class="card" id="task_card_{{ t.id }}" style="padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; {% if t.is_completed %}opacity: 0.65; background: var(--bg-hover);{% endif %}">
+        <div style="display: flex; align-items: center; gap: 0.85rem;">
+          <input type="checkbox" id="check_{{ t.id }}" onchange="toggleTaskStatus({{ t.id }})" {% if t.is_completed %}checked{% endif %} style="width: 20px; height: 20px; cursor: pointer; accent-color: #10B981;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem;">
+              <span class="badge {% if t.task_type == 'practice_quiz' %}badge-info{% elif t.task_type in ('watch_video', 'revise') %}badge-warning{% elif t.task_type == 'pyq_solve' %}badge-danger{% else %}badge-success{% endif %}" style="font-size: 0.7rem; text-transform: uppercase;">
+                {{ t.task_type.replace('_', ' ') }}
+              </span>
+              {% if t.interval_day and t.interval_day > 0 %}
+              <span class="badge" style="background: rgba(99, 102, 241, 0.15); color: var(--primary-600); font-size: 0.68rem; font-weight: 700;">
+                Day +{{ t.interval_day }} Spaced Review
+              </span>
+              {% endif %}
+              <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">
+                {{ t.subject_name }}
+              </span>
+            </div>
+            <div style="font-size: 0.95rem; font-weight: 600; color: var(--text-primary); {% if t.is_completed %}text-decoration: line-through;{% endif %}" id="title_{{ t.id }}">
+              {{ t.title }}
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">
+            ⏱️ {{ t.allocated_minutes or t.estimated_minutes or 30 }} mins
+          </span>
+          <button type="button" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;" onclick="promptReschedule({{ t.id }})">
+            Reschedule
+          </button>
+          {% if t.task_type in ('revise', 'watch_video') and t.subject_id and t.topic_id %}
+          <a href="/videos?subject_id={{ t.subject_id }}&topic_id={{ t.topic_id }}" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.75rem; color: #dc2626; border-color: rgba(220, 38, 38, 0.3);" title="Watch Recommended Video Lecture">
+            ▶️ Lecture
+          </a>
+          {% endif %}
+          {% if t.action_url %}
+          <a href="{{ t.action_url }}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+            Open Activity &rarr;
+          </a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card" style="padding: 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.88rem;">
+      No tasks scheduled for today. You're all caught up! Check the upcoming timetable below.
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Weekly / Upcoming Timetable -->
+  <div>
+    <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.85rem; display: flex; align-items: center; gap: 0.5rem;">
+      <svg style="width: 20px; height: 20px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      Upcoming Schedule & Calendar
+    </h3>
+
+    {% if weekly_tasks %}
+    <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+      {% for t in weekly_tasks %}
+      <div class="card" id="task_card_{{ t.id }}" style="padding: 0.9rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; {% if t.is_completed %}opacity: 0.6; background: var(--bg-hover);{% endif %}">
+        <div style="display: flex; align-items: center; gap: 0.85rem;">
+          <input type="checkbox" id="check_{{ t.id }}" onchange="toggleTaskStatus({{ t.id }})" {% if t.is_completed %}checked{% endif %} style="width: 18px; height: 18px; cursor: pointer; accent-color: #10B981;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.15rem;">
+              <span style="font-size: 0.75rem; font-weight: 700; color: var(--primary-600);">
+                📅 {{ t.scheduled_date }}
+              </span>
+              <span class="badge {% if t.task_type == 'practice_quiz' %}badge-info{% elif t.task_type in ('watch_video', 'revise') %}badge-warning{% elif t.task_type == 'pyq_solve' %}badge-danger{% else %}badge-success{% endif %}" style="font-size: 0.68rem; text-transform: uppercase;">
+                {{ t.task_type.replace('_', ' ') }}
+              </span>
+              {% if t.interval_day and t.interval_day > 0 %}
+              <span class="badge" style="background: rgba(99, 102, 241, 0.15); color: var(--primary-600); font-size: 0.65rem; font-weight: 700;">
+                Day +{{ t.interval_day }}
+              </span>
+              {% endif %}
+              <span style="font-size: 0.75rem; color: var(--text-muted);">
+                {{ t.subject_name }}
+              </span>
+            </div>
+            <div style="font-size: 0.92rem; font-weight: 600; color: var(--text-primary); {% if t.is_completed %}text-decoration: line-through;{% endif %}" id="title_{{ t.id }}">
+              {{ t.title }}
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <span style="font-size: 0.78rem; color: var(--text-muted);">
+            ⏱️ {{ t.allocated_minutes or t.estimated_minutes or 30 }} mins
+          </span>
+          <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.72rem;" onclick="promptReschedule({{ t.id }})">
+            Reschedule
+          </button>
+          {% if t.task_type in ('revise', 'watch_video') and t.subject_id and t.topic_id %}
+          <a href="/videos?subject_id={{ t.subject_id }}&topic_id={{ t.topic_id }}" class="btn btn-secondary" style="padding: 0.25rem 0.55rem; font-size: 0.72rem; color: #dc2626;" title="Watch Video">
+            ▶️ Lecture
+          </a>
+          {% endif %}
+          {% if t.action_url %}
+          <a href="{{ t.action_url }}" class="btn btn-secondary" style="padding: 0.25rem 0.65rem; font-size: 0.75rem;">
+            Open &rarr;
+          </a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card" style="padding: 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.88rem;">
+      No upcoming tasks remaining in the active plan.
+    </div>
+    {% endif %}
+  </div>
+
+  {% else %}
+  <!-- Empty State when no study plan exists -->
+  <div class="empty-state" style="padding: 3.5rem 1.5rem; text-align: center; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+    <div class="empty-icon" style="margin: 0 auto 1rem; width: 60px; height: 60px; background: rgba(99, 102, 241, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-600);">
+      <svg style="width: 32px; height: 32px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+    </div>
+    <h3 class="empty-title" style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.4rem;">
+      No Active Study Plan
+    </h3>
+    <p class="empty-desc" style="font-size: 0.9rem; color: var(--text-muted); max-width: 520px; margin: 0 auto 1.5rem; line-height: 1.5;">
+      Create an adaptive study schedule tailored to your target exam date. The planner analyzes your high-weightage syllabus topics and weak areas to generate daily tasks that fit your available study hours.
+    </p>
+    <a href="{{ url_for('main.planner_create') }}" class="btn btn-primary" style="padding: 0.6rem 1.5rem; font-weight: 600;">
+      <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      Generate Personalised Study Plan
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleTaskStatus(taskId) {
+  fetch(`/api/planner/task/${taskId}/toggle`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token() }}'
+    }
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success && data.task) {
+      const isCompleted = data.task.is_completed;
+      const titleEl = document.getElementById(`title_${taskId}`);
+      const cardEl = document.getElementById(`task_card_${taskId}`);
+      if (titleEl) {
+        if (isCompleted) {
+          titleEl.style.textDecoration = 'line-through';
+        } else {
+          titleEl.style.textDecoration = 'none';
+        }
+      }
+      if (cardEl) {
+        cardEl.style.opacity = isCompleted ? '0.65' : '1';
+      }
+    } else {
+      alert("Could not update task status");
+    }
+  })
+  .catch(err => {
+    console.error("Error toggling task:", err);
+  });
+}
+
+function promptReschedule(taskId) {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const defaultDate = tomorrow.toISOString().split('T')[0];
+  const newDate = prompt("Enter new target date (YYYY-MM-DD):", defaultDate);
+  if (!newDate) return;
+
+  fetch(`/api/planner/task/${taskId}/reschedule`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token() }}'
+    },
+    body: JSON.stringify({ scheduled_date: newDate })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      alert("Task rescheduled successfully!");
+      window.location.reload();
+    } else {
+      alert(data.error || "Failed to reschedule task");
+    }
+  })
+  .catch(err => console.error("Error rescheduling task:", err));
+}
+</script>
+{% endblock %}

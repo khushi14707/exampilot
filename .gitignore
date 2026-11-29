@@ -1,0 +1,59 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Databases and backups
+*.db
+*.sqlite
+*.sqlite3
+*.bak
+backups/
+
+# Personal uploaded files (folders rahenge, andar ki files ignore)
+uploads/*
+!uploads/.gitkeep
+!uploads/materials/
+uploads/materials/*
+!uploads/materials/.gitkeep
+!uploads/pyqs/
+uploads/pyqs/*
+!uploads/pyqs/.gitkeep
+!uploads/syllabus/
+uploads/syllabus/*
+!uploads/syllabus/.gitkeep
+scratch/
+
+# Vector stores
+vector_store/*
+!vector_store/.gitkeep
+
+# Virtual environments
+venv/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+
+# Generated files and archives
+*.zip
+*.log
+
+# Old project copies
+exampilot_stabilized/
+exampilot_stabilized_final/
+
+# OS junk
+Thumbs.db
+.DS_Store
+desktop.ini

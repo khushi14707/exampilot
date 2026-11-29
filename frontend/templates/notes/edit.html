@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Edit {{ note.title }} – ExamPilot{% endblock %}
+{% block breadcrumbs %}Cognitive AI / My Notes / Edit / {{ note.title }}{% endblock %}
+
+{% block extra_head %}
+<!-- Markdown and Sanitizer for Live Preview -->
+<script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+<style>
+  .editor-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+  @media (max-width: 900px) {
+    .editor-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .preview-box {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 1.25rem;
+    min-height: 400px;
+    max-height: 650px;
+    overflow-y: auto;
+  }
+  .preview-box h1, .preview-box h2, .preview-box h3 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+    color: var(--text-primary);
+  }
+  .preview-box p {
+    line-height: 1.6;
+    margin-bottom: 0.85rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1200px; margin: 0 auto; padding-bottom: 3rem;">
+  
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+    <div>
+      <a href="{{ url_for('main.notes_view', note_id=note.id) }}" style="color: var(--text-muted); font-size: 0.85rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem;">
+        &larr; Cancel and Return to Note
+      </a>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin: 0.35rem 0 0 0;">
+        Edit Study Note
+      </h2>
+    </div>
+    <div>
+      <span class="badge" style="background: var(--bg-hover); color: var(--text-secondary); padding: 0.35rem 0.65rem; border-radius: 4px; font-size: 0.8rem;">
+        Version {{ note.version or 1 }} &rarr; Will advance to v{{ (note.version or 1) + 1 }}
+      </span>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('main.notes_edit', note_id=note.id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="card" style="padding: 1.5rem; margin-bottom: 1.25rem;">
+      
+      <!-- Title Input -->
+      <div class="form-group" style="margin-bottom: 1rem;">
+        <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Note Title *</label>
+        <input type="text" name="title" value="{{ note.title }}" required class="form-control" style="font-size: 1rem; font-weight: 600; padding: 0.6rem 0.85rem;">
+      </div>
+
+      <!-- Parameters row -->
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" style="font-size: 0.75rem; font-weight: 600;">Notes Style</label>
+          <select name="notes_style" class="form-select" style="font-size: 0.85rem;">
+            <option value="exam_oriented" {% if note.notes_style == 'exam_oriented' %}selected{% endif %}>Exam-Oriented</option>
+            <option value="short" {% if note.notes_style == 'short' %}selected{% endif %}>Short Revision</option>
+            <option value="detailed" {% if note.notes_style == 'detailed' %}selected{% endif %}>Detailed Comprehensive</option>
+            <option value="concept_oriented" {% if note.notes_style == 'concept_oriented' %}selected{% endif %}>Concept-Oriented</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" style="font-size: 0.75rem; font-weight: 600;">Learning Level</label>
+          <select name="learning_level" class="form-select" style="font-size: 0.85rem;">
+            <option value="beginner" {% if note.learning_level == 'beginner' %}selected{% endif %}>Beginner</option>
+            <option value="intermediate" {% if note.learning_level == 'intermediate' %}selected{% endif %}>Intermediate</option>
+            <option value="advanced" {% if note.learning_level == 'advanced' %}selected{% endif %}>Advanced</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" style="font-size: 0.75rem; font-weight: 600;">Language</label>
+          <select name="language" class="form-select" style="font-size: 0.85rem;">
+            <option value="en" {% if note.language == 'en' %}selected{% endif %}>English</option>
+            <option value="simple_en" {% if note.language == 'simple_en' %}selected{% endif %}>Simple English</option>
+            <option value="hi" {% if note.language == 'hi' %}selected{% endif %}>Hindi</option>
+            <option value="hinglish" {% if note.language == 'hinglish' %}selected{% endif %}>Hinglish</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Mermaid Diagram Editor -->
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-size: 0.85rem; font-weight: 600;">Mermaid Diagram Code (Optional)</label>
+        <textarea name="diagram_code" class="form-control" rows="4" style="font-family: monospace; font-size: 0.82rem; padding: 0.6rem;">{{ note.diagram_code or '' }}</textarea>
+      </div>
+
+    </div>
+
+    <!-- Content Markdown with Live Preview -->
+    <div class="editor-grid">
+      <div class="card" style="padding: 1.25rem;">
+        <div style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-primary); display: flex; justify-content: space-between;">
+          <span>Markdown Source</span>
+          <span style="font-size: 0.75rem; font-weight: normal; color: var(--text-muted);">Supports standard GitHub Flavored Markdown</span>
+        </div>
+        <textarea id="markdownInput" name="content_markdown" class="form-control" rows="22" oninput="updateLivePreview()" style="font-family: monospace; font-size: 0.85rem; line-height: 1.5; resize: vertical;">{{ note.content_markdown }}</textarea>
+      </div>
+
+      <div class="card" style="padding: 1.25rem;">
+        <div style="font-size: 0.85rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--text-primary);">
+          Live Preview
+        </div>
+        <div id="livePreviewOutput" class="preview-box"></div>
+      </div>
+    </div>
+
+    <!-- Submit Bar -->
+    <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+      <a href="{{ url_for('main.notes_view', note_id=note.id) }}" class="btn btn-secondary" style="padding: 0.6rem 1.25rem;">
+        Cancel
+      </a>
+      <button type="submit" class="btn btn-primary" style="padding: 0.6rem 1.5rem; font-weight: 600;">
+        Save Changes & Advance Version
+      </button>
+    </div>
+
+  </form>
+
+</div>
+
+<script>
+  function updateLivePreview() {
+    const raw = document.getElementById('markdownInput').value;
+    let html = '';
+    if (typeof marked !== 'undefined') {
+      html = marked.parse(raw);
+    } else {
+      html = '<pre>' + raw + '</pre>';
+    }
+
+    if (typeof DOMPurify !== 'undefined') {
+      document.getElementById('livePreviewOutput').innerHTML = DOMPurify.sanitize(html);
+    } else {
+      document.getElementById('livePreviewOutput').textContent = html;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    updateLivePreview();
+  });
+</script>
+{% endblock %}

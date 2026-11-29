@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}Create Smart Quiz – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Practice & Quiz / Create Quiz{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+
+  <div style="margin-bottom: 1.5rem;">
+    <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+      Create Smart Quiz
+    </h2>
+    <p style="font-size: 0.875rem; color: var(--text-muted);">
+      Synthesize an exam-oriented quiz grounded in your syllabus, lecture notes, and PYQs.
+    </p>
+  </div>
+
+  <div class="card" style="padding: 1.75rem;">
+    <form method="POST" action="{{ url_for('main.quiz_create') }}" id="quizCreateForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <!-- Subject Selection -->
+      <div style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+          Subject <span style="color: var(--danger-color);">*</span>
+        </label>
+        <select name="subject_id" id="subjectSelect" class="form-select" required onchange="loadSyllabusTree(this.value)">
+          <option value="">-- Select Subject --</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if prefill_subject == s.id %}selected{% endif %}>
+              {{ s.name }}{% if s.code %} ({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <!-- Scope: Unit & Topic (Dynamically loaded) -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Unit / Chapter (Optional)
+          </label>
+          <select name="unit_id" id="unitSelect" class="form-select" onchange="filterTopicsByUnit(this.value)">
+            <option value="">-- All Units --</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Specific Topic (Optional)
+          </label>
+          <select name="topic_id" id="topicSelect" class="form-select">
+            <option value="">-- All Topics in Scope --</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Quiz Title -->
+      <div style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+          Quiz Title (Optional)
+        </label>
+        <input type="text" name="title" class="form-control" placeholder="e.g. Unit 2 Midterm Diagnostic Test (leave blank to auto-generate)">
+      </div>
+
+      <!-- Parameters Grid: Difficulty, Question Count, Question Type, Language -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Difficulty Level
+          </label>
+          <select name="difficulty" class="form-select">
+            <option value="easy">Beginner / Easy</option>
+            <option value="medium" selected>Intermediate / Medium</option>
+            <option value="hard">Advanced / Hard</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Number of Questions
+          </label>
+          <select name="num_questions" class="form-select">
+            <option value="3">3 Questions (Quick Check)</option>
+            <option value="5" selected>5 Questions (Standard)</option>
+            <option value="10">10 Questions (Comprehensive)</option>
+            <option value="15">15 Questions (Mock Exam)</option>
+            <option value="20">20 Questions (Deep Drill)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem;">
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Question Type
+          </label>
+          <select name="question_type" class="form-select">
+            <option value="all" selected>Mixed (MCQ, True/False, Short Answer)</option>
+            <option value="mcq">Multiple Choice (MCQ) Only</option>
+            <option value="true_false">True / False Only</option>
+            <option value="short_answer">Short Answer Only</option>
+            <option value="descriptive">Descriptive Questions Only</option>
+            <option value="numerical">Numerical / Problem Solving</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Content Language
+          </label>
+          <select name="language" class="form-select">
+            <option value="en" {% if current_user.content_language == 'en' %}selected{% endif %}>English</option>
+            <option value="simple_en" {% if current_user.content_language == 'simple_en' %}selected{% endif %}>Simple English</option>
+            <option value="hi" {% if current_user.content_language == 'hi' %}selected{% endif %}>Hindi (हिंदी)</option>
+            <option value="hinglish" {% if current_user.content_language == 'hinglish' %}selected{% endif %}>Hinglish (Mix of Hindi & English)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-bottom: 1.75rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+          Timer & Duration (Optional)
+        </label>
+        <select name="time_limit_mins" class="form-select">
+          <option value="0" selected>Untimed (Self-paced study)</option>
+          <option value="5">5 Minutes</option>
+          <option value="10">10 Minutes</option>
+          <option value="15">15 Minutes</option>
+          <option value="30">30 Minutes</option>
+          <option value="45">45 Minutes</option>
+        </select>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 1.25rem;">
+        <a href="{{ url_for('main.quiz') }}" class="btn btn-secondary">
+          Cancel
+        </a>
+        <button type="submit" id="submitBtn" class="btn btn-primary" style="padding: 0.55rem 1.5rem; font-weight: 600;">
+          <span id="btnText">Synthesize & Start Quiz &rarr;</span>
+          <span id="btnSpinner" style="display: none;">Generating Questions...</span>
+        </button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let syllabusUnits = [];
+
+function loadSyllabusTree(subjectId) {
+  const unitSelect = document.getElementById('unitSelect');
+  const topicSelect = document.getElementById('topicSelect');
+  unitSelect.innerHTML = '<option value="">-- All Units --</option>';
+  topicSelect.innerHTML = '<option value="">-- All Topics in Scope --</option>';
+
+  if (!subjectId) return;
+
+  fetch(`/api/subjects/${subjectId}/syllabus-tree`)
+    .then(r => r.json())
+    .then(data => {
+      if (data.success && data.units) {
+        syllabusUnits = data.units;
+        data.units.forEach(u => {
+          const opt = document.createElement('option');
+          opt.value = u.id;
+          opt.textContent = `Unit ${u.unit_number}: ${u.title}`;
+          unitSelect.appendChild(opt);
+        });
+
+        // If prefill topic is present, populate all topics initially
+        populateAllTopics();
+      }
+    })
+    .catch(err => console.error("Could not load syllabus tree:", err));
+}
+
+function filterTopicsByUnit(unitId) {
+  const topicSelect = document.getElementById('topicSelect');
+  topicSelect.innerHTML = '<option value="">-- All Topics in Scope --</option>';
+
+  if (!unitId) {
+    populateAllTopics();
+    return;
+  }
+
+  const unit = syllabusUnits.find(u => String(u.id) === String(unitId));
+  if (unit && unit.topics) {
+    unit.topics.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.title;
+      topicSelect.appendChild(opt);
+    });
+  }
+}
+
+function populateAllTopics() {
+  const topicSelect = document.getElementById('topicSelect');
+  topicSelect.innerHTML = '<option value="">-- All Topics in Scope --</option>';
+  const prefillTopic = {{ prefill_topic or 0 }};
+
+  syllabusUnits.forEach(u => {
+    if (u.topics) {
+      u.topics.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = `${t.title} (Unit ${u.unit_number})`;
+        if (prefillTopic && t.id === prefillTopic) {
+          opt.selected = true;
+        }
+        topicSelect.appendChild(opt);
+      });
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const initialSubject = document.getElementById('subjectSelect').value;
+  if (initialSubject) {
+    loadSyllabusTree(initialSubject);
+  }
+
+  const form = document.getElementById('quizCreateForm');
+  form.addEventListener('submit', () => {
+    const btn = document.getElementById('submitBtn');
+    document.getElementById('btnText').style.display = 'none';
+    document.getElementById('btnSpinner').style.display = 'inline';
+    btn.disabled = true;
+  });
+});
+</script>
+{% endblock %}

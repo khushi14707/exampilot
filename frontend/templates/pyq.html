@@ -1,0 +1,686 @@
+{% extends 'base.html' %}
+
+{% block title %}PYQ Intelligence & Topic Importance - ExamPilot{% endblock %}
+
+{% block breadcrumbs %}
+<span>ExamPilot</span> / <span style="color: var(--text-primary); font-weight: 600;">PYQ Analysis & Intelligence</span>
+{% endblock %}
+
+{% block content %}
+<div class="pyq-view" style="max-width: 1240px; margin: 0 auto;">
+
+  <!-- Header & Subject Selector -->
+  <div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+      <div>
+        <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+          PYQ Intelligence & Important Topic Analysis
+        </h2>
+        <p style="font-size: 0.875rem; color: var(--text-muted); margin: 0;">
+          Past University & Board examination questions mapped semantically to syllabus topics with genuine weightage rankings.
+        </p>
+      </div>
+
+      <!-- Subject Switcher Dropdown -->
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <label for="pyqSubjectSelect" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap;">
+          Subject:
+        </label>
+        <select id="pyqSubjectSelect" class="form-control" style="width: auto; min-width: 220px; font-weight: 500;"
+                onchange="if(this.value){ location.href='{{ url_for('main.pyq') }}?subject_id=' + this.value; }">
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }} {% if s.code %}({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <!-- Actions & PYQ Documents Sub-bar -->
+    {% if selected_subject %}
+    <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border-light); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+      <div style="font-size: 0.85rem; color: var(--text-secondary);">
+        {% if pyq_materials and pyq_materials|length > 0 %}
+          <span style="font-weight: 600; color: var(--text-primary);">{{ pyq_materials|length }} PYQ Paper(s)</span> available for {{ selected_subject.name }}
+        {% else %}
+          <span>No Previous Year Question papers uploaded yet for {{ selected_subject.name }}</span>
+        {% endif %}
+      </div>
+
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        {% if dashboard.total_questions > 0 %}
+          <form method="POST" action="{{ url_for('main.pyq_remap', subject_id=selected_subject_id) }}" style="margin: 0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;" title="Re-evaluate semantic similarity matching between questions and syllabus topics">
+              <svg style="width: 15px; height: 15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Refresh Topic Mapping
+            </button>
+          </form>
+        {% endif %}
+
+        <a href="{{ url_for('main.materials', subject_id=selected_subject_id, document_type='pyq') }}" class="btn btn-primary" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">
+          <svg style="width: 15px; height: 15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          Upload PYQ PDF
+        </a>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not selected_subject %}
+    <!-- Empty State: No Subjects -->
+    <div class="empty-state">
+      <div class="empty-icon">
+        <svg style="width: 32px; height: 32px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      </div>
+      <div class="empty-title">No Subjects Added Yet</div>
+      <div class="empty-desc">Add your school or college subjects first to enable PYQ analysis and topic mapping.</div>
+      <a href="{{ url_for('main.subjects') }}" class="btn btn-primary">Add Your First Subject</a>
+    </div>
+
+  {% elif not dashboard.has_data %}
+    <!-- Honest Empty State: Subject has no PYQ data yet -->
+    <div class="empty-state">
+      <div class="empty-icon">
+        <svg style="width: 32px; height: 32px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+      </div>
+      <div class="empty-title">No PYQ Papers Processed for {{ selected_subject.name }}</div>
+      <div class="empty-desc">
+        ExamPilot extracts questions, marks, and examination years from past exam papers and maps them against your syllabus units to compute high-yield topic importance.
+      </div>
+      <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+        {% if pyq_materials and pyq_materials|length > 0 %}
+          {% for pm in pyq_materials %}
+            <form method="POST" action="{{ url_for('main.pyq_extract', material_id=pm.id) }}" style="display: inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-primary">
+                Extract Questions from "{{ pm.title }}"
+              </button>
+            </form>
+          {% endfor %}
+        {% else %}
+          <a href="{{ url_for('main.materials', subject_id=selected_subject_id, document_type='pyq') }}" class="btn btn-primary">
+            Upload PYQ PDF for {{ selected_subject.name }}
+          </a>
+        {% endif %}
+        <a href="{{ url_for('main.syllabus', subject_id=selected_subject_id) }}" class="btn btn-secondary">
+          View Syllabus Units
+        </a>
+      </div>
+    </div>
+
+  {% else %}
+
+    <!-- 1. Genuine Subject Overview KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon indigo">
+          <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+        </div>
+        <div class="kpi-info">
+          <h3>PYQ Papers</h3>
+          <div class="kpi-value">{{ dashboard.total_papers }}</div>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-icon green">
+          <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div class="kpi-info">
+          <h3>Total Questions</h3>
+          <div class="kpi-value">{{ dashboard.total_questions }}</div>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-icon amber">
+          <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div class="kpi-info">
+          <h3>Mapped to Topics</h3>
+          <div class="kpi-value">{{ dashboard.completion_pct }}% <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">({{ dashboard.total_mapped }}/{{ dashboard.total_questions }})</span></div>
+        </div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-icon rose">
+          <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        </div>
+        <div class="kpi-info">
+          <h3>High-Yield Topics</h3>
+          {% set high_yield_count = dashboard.important_topics | selectattr("importance_score", "ge", 50.0) | list | length %}
+          <div class="kpi-value">{{ high_yield_count }} <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">/ {{ dashboard.total_topics }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Visual Analytics (Chart.js Grid) - Optimized 2-Column Compact Layout -->
+    <div class="pyq-chart-grid" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; margin-bottom: 1.75rem;">
+      <!-- Chart 1: Frequently Asked Topics (Horizontal Bar) -->
+      <div class="card" style="margin-bottom: 0; padding: 1rem 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-light);">
+          <div class="card-title" style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary);">
+            Frequently Asked Topics
+          </div>
+          <span style="font-size: 0.72rem; color: var(--text-muted);">Top PYQ Appearances</span>
+        </div>
+        <div style="position: relative; height: 230px;">
+          <canvas id="freqBarChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 2: Total Marks Allotted by Topic (Horizontal Bar) -->
+      <div class="card" style="margin-bottom: 0; padding: 1rem 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-light);">
+          <div class="card-title" style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary);">
+            Marks Weightage Distribution
+          </div>
+          <span style="font-size: 0.72rem; color: var(--text-muted);">Total Marks Allotted</span>
+        </div>
+        <div style="position: relative; height: 230px;">
+          <canvas id="marksBarChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 3: Unit-wise Questions Distribution (Doughnut) -->
+      <div class="card" style="margin-bottom: 0; padding: 1rem 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-light);">
+          <div class="card-title" style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary);">
+            Unit-wise Question Coverage
+          </div>
+          <span style="font-size: 0.72rem; color: var(--text-muted);">Syllabus Unit Distribution</span>
+        </div>
+        <div style="position: relative; height: 230px;">
+          <canvas id="unitPieChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Chart 4: Examination Year Trend (Compact Bar/Line) -->
+      <div class="card" style="margin-bottom: 0; padding: 1rem 1.25rem;">
+        <div class="card-header" style="margin-bottom: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border-light);">
+          <div class="card-title" style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary);">
+            Questions by Exam Year
+          </div>
+          <span style="font-size: 0.72rem; color: var(--text-muted);">Timeline Analysis</span>
+        </div>
+        <div style="position: relative; height: 230px;">
+          <canvas id="yearsLineChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Important Topics Table -->
+    <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 2rem;">
+      <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-light); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+            Important Topics Ranked by Exam Weightage
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+            Calculated via: <code>Importance = 0.60 &times; Frequency + 0.40 &times; Marks</code>
+          </p>
+        </div>
+
+        <input type="text" id="topicTableFilter" placeholder="Filter topics or units..." class="form-control" style="width: auto; min-width: 220px; font-size: 0.85rem;" onkeyup="filterTopicTable()">
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table id="topicsRankTable" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem;">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--border-light); background-color: var(--bg-hover); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;">
+              <th style="padding: 0.85rem 1.25rem; width: 55px;">Rank</th>
+              <th style="padding: 0.85rem 1rem;">Topic Title</th>
+              <th style="padding: 0.85rem 1rem;">Unit</th>
+              <th style="padding: 0.85rem 1rem; text-align: center;">Frequency</th>
+              <th style="padding: 0.85rem 1rem; text-align: center;">Total Marks</th>
+              <th style="padding: 0.85rem 1rem; text-align: center;">Freq Score</th>
+              <th style="padding: 0.85rem 1rem; text-align: center;">Marks Score</th>
+              <th style="padding: 0.85rem 1rem; text-align: center;">Importance</th>
+              <th style="padding: 0.85rem 1rem; text-align: center;">Priority</th>
+              <th style="padding: 0.85rem 1.25rem; text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for top in dashboard.important_topics %}
+            <tr style="border-bottom: 1px solid var(--border-light);">
+              <td style="padding: 0.85rem 1.25rem; font-weight: 700; color: var(--text-muted);">
+                #{{ loop.index }}
+              </td>
+              <td style="padding: 0.85rem 1rem;">
+                <a href="{{ url_for('main.pyq_topic_details', topic_id=top.topic_id) }}" style="font-weight: 600; color: var(--primary-600);" title="View all questions mapped to this topic">
+                  {{ top.topic_title }}
+                </a>
+              </td>
+              <td style="padding: 0.85rem 1rem; font-size: 0.82rem; color: var(--text-secondary);">
+                {{ top.unit_title or 'Unit ' ~ top.unit_number }}
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 600; color: var(--text-primary);">
+                {{ top.pyq_appearance_count }}
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 600; color: var(--text-primary);">
+                {{ top.total_marks_allotted }}
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center; font-size: 0.82rem; color: var(--text-secondary);">
+                {{ "%.1f"|format(top.frequency_score or 0.0) }}
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center; font-size: 0.82rem; color: var(--text-secondary);">
+                {{ "%.1f"|format(top.marks_score or 0.0) }}
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center;">
+                <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">
+                  {{ "%.1f"|format(top.importance_score or 0.0) }}
+                </div>
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center;">
+                <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 9999px; background-color: {{ top.badge_bg }}; color: {{ top.badge_color }};">
+                  {{ top.category_label }}
+                </span>
+              </td>
+              <td style="padding: 0.85rem 1.25rem; text-align: right;">
+                <a href="{{ url_for('main.pyq_topic_details', topic_id=top.topic_id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;">
+                  View Questions ({{ top.pyq_appearance_count }})
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 4. Question Mapping & Verification Review Panel -->
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-light); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+            Question Mapping & Review Panel
+          </h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+            Review AI semantic match confidence and manually adjust topic assignment for maximum exam accuracy.
+          </p>
+        </div>
+
+        <span style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.65rem; border-radius: 9999px; background-color: var(--primary-50); color: var(--primary-600);">
+          {{ dashboard.review_questions|length }} Question(s) flagged for review
+        </span>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem;">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--border-light); background-color: var(--bg-hover); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;">
+              <th style="padding: 0.85rem 1.25rem; width: 100px;">Q. Ref</th>
+              <th style="padding: 0.85rem 1rem;">Question Text</th>
+              <th style="padding: 0.85rem 1rem; width: 70px; text-align: center;">Marks</th>
+              <th style="padding: 0.85rem 1rem; width: 110px; text-align: center;">Confidence</th>
+              <th style="padding: 0.85rem 1rem; min-width: 200px;">Assigned Topic</th>
+              <th style="padding: 0.85rem 1.25rem; text-align: right; width: 120px;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for q in dashboard.review_questions %}
+            <tr style="border-bottom: 1px solid var(--border-light);">
+              <td style="padding: 0.85rem 1.25rem; font-size: 0.8rem; color: var(--text-muted);">
+                <div style="font-weight: 600; color: var(--text-primary);">
+                  {{ q.question_number or 'Q' ~ loop.index }}
+                </div>
+                <div>{{ q.academic_year or q.pyq_year or 'PYQ' }}</div>
+                {% if q.section %}<div>Sec {{ q.section }}</div>{% endif %}
+              </td>
+              <td style="padding: 0.85rem 1rem; line-height: 1.45;">
+                <div style="color: var(--text-primary); font-size: 0.875rem;">
+                  {{ q.question_text }}
+                </div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                  Source: {{ q.material_title or q.paper_title or 'Past Paper' }} {% if q.page_number %}&bull; Page {{ q.page_number }}{% endif %}
+                </div>
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center; font-weight: 600; color: var(--text-primary);">
+                {{ q.marks or 0 }}M
+              </td>
+              <td style="padding: 0.85rem 1rem; text-align: center;">
+                {% if q.is_manually_mapped %}
+                  <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px; background-color: #ECFDF5; color: #059669;" title="Manually verified by student">
+                    Verified
+                  </span>
+                {% elif q.confidence_level == 'high' %}
+                  <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px; background-color: #ECFDF5; color: #059669;" title="Confidence score: {{ q.confidence_score }}">
+                    High ({{ "%.2f"|format(q.confidence_score or 0) }})
+                  </span>
+                {% elif q.confidence_level == 'medium' %}
+                  <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px; background-color: #FFFBEB; color: #D97706;" title="Confidence score: {{ q.confidence_score }}">
+                    Medium ({{ "%.2f"|format(q.confidence_score or 0) }})
+                  </span>
+                {% elif q.confidence_level == 'low' %}
+                  <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px; background-color: #FEF2F2; color: #DC2626;" title="Confidence score: {{ q.confidence_score }}">
+                    Low ({{ "%.2f"|format(q.confidence_score or 0) }})
+                  </span>
+                {% else %}
+                  <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px; background-color: #F3F4F6; color: #6B7280;">
+                    Unmapped
+                  </span>
+                {% endif %}
+              </td>
+              <td style="padding: 0.85rem 1rem; font-size: 0.85rem;">
+                <div style="font-weight: 600; color: var(--text-primary);">
+                  {{ q.topic_title or 'No topic assigned' }}
+                </div>
+                {% if q.unit_title %}
+                <div style="font-size: 0.75rem; color: var(--text-muted);">
+                  {{ q.unit_title }}
+                </div>
+                {% endif %}
+              </td>
+              <td style="padding: 0.85rem 1.25rem; text-align: right;">
+                <button type="button" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;"
+                        onclick="openRemapModal('{{ q.id }}', '{{ q.question_number or '' }}', '{{ q.topic_id or '' }}', '{{ q.secondary_topic_id or '' }}', '{{ q.marks or 0 }}')">
+                  Reassign
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  {% endif %}
+
+</div>
+
+<!-- Manual Remap Question Modal -->
+<div id="remapQuestionModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 2000; align-items: center; justify-content: center;">
+  <div style="background: var(--bg-card); border-radius: var(--radius-lg); width: 90%; max-width: 520px; padding: 1.5rem; border: 1px solid var(--border-light); box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;">Reassign Question Topic</h3>
+      <button type="button" onclick="closeRemapModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <form id="remapQuestionForm" method="POST" action="">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Primary Syllabus Topic</label>
+        <select name="topic_id" id="remapPrimaryTopic" class="form-control" style="width: 100%;">
+          <option value="">-- Unmapped / No Topic --</option>
+          {% for t in all_topics %}
+            <option value="{{ t.id }}">[{{ t.unit_title }}] {{ t.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Secondary Topic (Optional)</label>
+        <select name="secondary_topic_id" id="remapSecondaryTopic" class="form-control" style="width: 100%;">
+          <option value="">-- None --</option>
+          {% for t in all_topics %}
+            <option value="{{ t.id }}">[{{ t.unit_title }}] {{ t.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="margin-bottom: 1.25rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Marks</label>
+        <input type="number" name="marks" id="remapMarks" class="form-control" style="width: 100%;">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeRemapModal()" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Mapping</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+function openRemapModal(qId, qNum, topicId, secTopicId, marks) {
+  var modal = document.getElementById('remapQuestionModal');
+  var form = document.getElementById('remapQuestionForm');
+  form.action = '/pyq/questions/' + qId + '/remap';
+  document.getElementById('remapPrimaryTopic').value = topicId || '';
+  document.getElementById('remapSecondaryTopic').value = secTopicId || '';
+  document.getElementById('remapMarks').value = marks || 0;
+  modal.style.display = 'flex';
+}
+
+function closeRemapModal() {
+  document.getElementById('remapQuestionModal').style.display = 'none';
+}
+
+function filterTopicTable() {
+  var input = document.getElementById('topicTableFilter');
+  var filter = input.value.toLowerCase();
+  var table = document.getElementById('topicsRankTable');
+  if (!table) return;
+  var trs = table.getElementsByTagName('tr');
+  for (var i = 1; i < trs.length; i++) {
+    var txt = trs[i].textContent || trs[i].innerText;
+    trs[i].style.display = (txt.toLowerCase().indexOf(filter) > -1) ? '' : 'none';
+  }
+}
+
+// Chart.js Visualizations
+document.addEventListener('DOMContentLoaded', function() {
+  {% if dashboard.has_data %}
+  var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  var textColor = isDark ? '#94A3B8' : '#64748B';
+  var gridColor = isDark ? '#334155' : '#E2E8F0';
+
+  // 1. Frequently Asked Topics (Horizontal Bar Chart)
+  var freqCtx = document.getElementById('freqBarChart');
+  if (freqCtx) {
+    var freqData = {{ dashboard.charts.frequency | tojson }};
+    new Chart(freqCtx, {
+      type: 'bar',
+      data: {
+        labels: freqData.labels,
+        datasets: [{
+          label: 'Questions Count',
+          data: freqData.data,
+          backgroundColor: '#4F46E5',
+          borderRadius: 4,
+          barThickness: 14
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: function(items) {
+                if (!items.length) return '';
+                var idx = items[0].dataIndex;
+                return (freqData.full_titles && freqData.full_titles[idx]) || items[0].label;
+              },
+              label: function(item) {
+                return ' ' + item.raw + (item.raw === 1 ? ' question appeared' : ' questions appeared');
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: textColor, precision: 0, font: { size: 10 } },
+            grid: { color: gridColor },
+            beginAtZero: true
+          },
+          y: {
+            ticks: {
+              color: textColor,
+              font: { size: 10 },
+              callback: function(val, index) {
+                var lbl = this.getLabelForValue(val);
+                if (typeof lbl === 'string' && lbl.length > 25) {
+                  return lbl.slice(0, 23) + '...';
+                }
+                return lbl;
+              }
+            },
+            grid: { display: false }
+          }
+        }
+      }
+    });
+  }
+
+  // 2. Marks Distribution (Horizontal Bar Chart)
+  var marksCtx = document.getElementById('marksBarChart');
+  if (marksCtx) {
+    var marksData = {{ dashboard.charts.marks | tojson }};
+    new Chart(marksCtx, {
+      type: 'bar',
+      data: {
+        labels: marksData.labels,
+        datasets: [{
+          label: 'Total Marks',
+          data: marksData.data,
+          backgroundColor: '#059669',
+          borderRadius: 4,
+          barThickness: 14
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              title: function(items) {
+                if (!items.length) return '';
+                var idx = items[0].dataIndex;
+                return (marksData.full_titles && marksData.full_titles[idx]) || items[0].label;
+              },
+              label: function(item) {
+                return ' ' + item.raw + ' total marks allotted';
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: textColor, precision: 0, font: { size: 10 } },
+            grid: { color: gridColor },
+            beginAtZero: true
+          },
+          y: {
+            ticks: {
+              color: textColor,
+              font: { size: 10 },
+              callback: function(val, index) {
+                var lbl = this.getLabelForValue(val);
+                if (typeof lbl === 'string' && lbl.length > 25) {
+                  return lbl.slice(0, 23) + '...';
+                }
+                return lbl;
+              }
+            },
+            grid: { display: false }
+          }
+        }
+      }
+    });
+  }
+
+  // 3. Unit-wise Questions (Compact Doughnut Chart with Percentages)
+  var unitCtx = document.getElementById('unitPieChart');
+  if (unitCtx) {
+    var unitData = {{ dashboard.charts.units | tojson }};
+    new Chart(unitCtx, {
+      type: 'doughnut',
+      data: {
+        labels: unitData.labels,
+        datasets: [{
+          data: unitData.data,
+          backgroundColor: ['#4F46E5', '#059669', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4', '#EC4899', '#10B981']
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: textColor,
+              boxWidth: 10,
+              font: { size: 10 },
+              padding: 6
+            }
+          },
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                var val = ctx.raw || 0;
+                var total = unitData.total_questions || (unitData.data ? unitData.data.reduce(function(a, b) { return a + b; }, 0) : 1) || 1;
+                var pct = ((val / total) * 100).toFixed(1);
+                return ' ' + ctx.label + ': ' + val + ' questions (' + pct + '%)';
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // 4. Year Trend (Compact Line/Bar Chart)
+  var yearsCtx = document.getElementById('yearsLineChart');
+  if (yearsCtx) {
+    var yearsData = {{ dashboard.charts.years | tojson }};
+    new Chart(yearsCtx, {
+      type: 'line',
+      data: {
+        labels: yearsData.labels,
+        datasets: [{
+          label: 'Questions',
+          data: yearsData.data,
+          borderColor: '#F59E0B',
+          backgroundColor: 'rgba(245, 158, 11, 0.12)',
+          tension: 0.25,
+          fill: true,
+          pointRadius: 4,
+          pointBackgroundColor: '#F59E0B'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                return ' ' + ctx.raw + ' questions evaluated';
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: textColor, font: { size: 10 } }, grid: { display: false } },
+          y: { ticks: { color: textColor, precision: 0, font: { size: 10 } }, grid: { color: gridColor }, beginAtZero: true }
+        }
+      }
+    });
+  }
+  {% endif %}
+});
+</script>
+
+<style>
+@media (max-width: 900px) {
+  .pyq-chart-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}{% if selected_subject %}Study Materials – {{ selected_subject.name }} – ExamPilot{% else %}Study Materials – ExamPilot{% endif %}{% endblock %}
+{% block breadcrumbs %}Curriculum / Study Materials{% if selected_subject %} / {{ selected_subject.name }}{% endif %}{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto;">
+  
+  <!-- Page Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        {% if selected_subject %}
+          Study Materials – {{ selected_subject.name }}
+        {% else %}
+          Study Materials
+        {% endif %}
+      </h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);">
+        {% if selected_subject %}
+          Course documents and lecture notes for {{ selected_subject.name }}.
+        {% else %}
+          Upload syllabus PDFs, lecture notes, textbook chapters, and reference materials for AI Tutor grounding.
+        {% endif %}
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="{{ url_for('main.subjects') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        Manage Subjects
+      </a>
+      <button onclick="openUploadModal()" class="btn btn-primary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        Upload PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Search & Filter Bar -->
+  <div class="card" style="margin-bottom: 1.5rem; padding: 1rem 1.25rem;">
+    <form method="GET" action="{{ url_for('main.materials') }}" style="display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 0.75rem; align-items: center;">
+      <div>
+        <input type="text" name="q" value="{{ request.args.get('q', '') }}" placeholder="Search documents by title or filename..." class="form-control" style="font-size: 0.85rem;">
+      </div>
+      <div>
+        <select name="subject_id" class="form-select" style="font-size: 0.85rem;" onchange="this.form.submit()">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }}{% if s.code and not s.code.startswith('-') %} ({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <select name="document_type" class="form-select" style="font-size: 0.85rem;" onchange="this.form.submit()">
+          <option value="">All Types</option>
+          <option value="syllabus" {% if request.args.get('document_type') == 'syllabus' %}selected{% endif %}>Syllabus</option>
+          <option value="notes" {% if request.args.get('document_type') == 'notes' %}selected{% endif %}>Class Notes</option>
+          <option value="pyq" {% if request.args.get('document_type') == 'pyq' %}selected{% endif %}>PYQ Papers</option>
+          <option value="reference" {% if request.args.get('document_type') == 'reference' %}selected{% endif %}>Reference Material</option>
+          <option value="other" {% if request.args.get('document_type') == 'other' %}selected{% endif %}>Other</option>
+        </select>
+      </div>
+      <div style="display: flex; gap: 0.5rem;">
+        <button type="submit" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.55rem 1rem;">Filter</button>
+        {% if selected_subject_id or request.args.get('q') or request.args.get('document_type') %}
+          <a href="{{ url_for('main.materials') }}" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.55rem 0.75rem;" title="Reset filters">Reset</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+
+  <!-- Documents Table / Grid -->
+  {% if materials %}
+    <div class="card" style="overflow: hidden; padding: 0;">
+      <div style="overflow-x: auto;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem;">
+          <thead>
+            <tr style="background-color: var(--bg-hover); border-bottom: 1px solid var(--border-light); color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em;">
+              <th style="padding: 0.85rem 1.25rem;">Document Title & Details</th>
+              <th style="padding: 0.85rem 1rem;">Subject</th>
+              <th style="padding: 0.85rem 1rem;">Type</th>
+              <th style="padding: 0.85rem 1rem;">Processing Status</th>
+              <th style="padding: 0.85rem 1rem;">Pages / Chunks</th>
+              <th style="padding: 0.85rem 1.25rem; text-align: right;">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in materials %}
+              <tr style="border-bottom: 1px solid var(--border-light); transition: background-color 0.15s ease;">
+                <!-- Document Title & Meta -->
+                <td style="padding: 1rem 1.25rem;">
+                  <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.2rem; display: flex; align-items: center; gap: 0.5rem;">
+                    <svg style="width: 18px; height: 18px; color: var(--primary-600); flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    <span>{{ m.title or m.original_name }}</span>
+                  </div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);">
+                    {{ m.original_name }} &bull; {{ (m.file_size / (1024 * 1024)) | round(2) }} MB &bull; {{ m.created_at[:10] }}
+                    {% if m.academic_year %}&bull; Year: {{ m.academic_year }}{% endif %}
+                  </div>
+                </td>
+
+                <!-- Subject -->
+                <td style="padding: 1rem;">
+                  <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 500; font-size: 0.8rem; color: var(--text-secondary);">
+                    <span style="width: 8px; height: 8px; border-radius: 50%; background-color: {{ m.subject_color or 'var(--primary-600)' }};"></span>
+                    {{ m.subject_name }}
+                  </span>
+                </td>
+
+                <!-- Document Type -->
+                <td style="padding: 1rem;">
+                  <span style="font-size: 0.75rem; font-weight: 500; padding: 0.2rem 0.5rem; border-radius: 6px; background-color: var(--bg-hover); color: var(--text-secondary); text-transform: capitalize;">
+                    {{ m.document_type }}
+                  </span>
+                </td>
+
+                <!-- Processing Status -->
+                <td style="padding: 1rem;">
+                  {% if m.processed_status == 'completed' %}
+                    <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; color: #059669; background-color: #ECFDF5; padding: 0.2rem 0.5rem; border-radius: 9999px;">
+                      <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #10B981;"></span>
+                      Ready for AI Tutor
+                    </span>
+                  {% elif m.ocr_needed %}
+                    <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; color: #D97706; background-color: #FFFBEB; padding: 0.2rem 0.5rem; border-radius: 9999px;" title="{{ m.error_message }}">
+                      <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #F59E0B;"></span>
+                      OCR Required
+                    </span>
+                    <div class="ocr-helper-text" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem; line-height: 1.35; max-width: 220px; word-wrap: break-word;">
+                      Scanned PDF - text can't be read yet. Upload a text-based PDF for AI Tutor.
+                    </div>
+                  {% elif m.processed_status == 'processing' %}
+                    <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; color: #2563EB; background-color: #EFF6FF; padding: 0.2rem 0.5rem; border-radius: 9999px;">
+                      <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #3B82F6;"></span>
+                      Processing...
+                    </span>
+                  {% else %}
+                    <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.75rem; font-weight: 600; color: #DC2626; background-color: #FEF2F2; padding: 0.2rem 0.5rem; border-radius: 9999px;" title="{{ m.error_message }}">
+                      <span style="width: 6px; height: 6px; border-radius: 50%; background-color: #EF4444;"></span>
+                      Failed
+                    </span>
+                  {% endif %}
+                </td>
+
+                <!-- Pages / Chunks -->
+                <td style="padding: 1rem;">
+                  <div style="font-weight: 600; color: var(--text-primary);">
+                    {{ m.page_count }} <span style="font-weight: normal; color: var(--text-muted); font-size: 0.75rem;">pages</span>
+                  </div>
+                  <div style="font-size: 0.75rem; color: var(--text-muted);">
+                    {{ m.chunk_count }} chunks indexed
+                  </div>
+                </td>
+
+                <!-- Actions -->
+                <td style="padding: 1rem 1.25rem; text-align: right;">
+                  <div style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                    <a href="{{ url_for('main.materials_download', material_id=m.id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.75rem;" title="Download PDF">
+                      <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    </a>
+                    
+                    <form method="POST" action="{{ url_for('main.materials_delete', material_id=m.id) }}" onsubmit="return confirm('Are you sure you want to delete this document? All associated AI chunks will be permanently removed.');" style="display: inline;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-secondary" style="padding: 0.35rem 0.65rem; font-size: 0.75rem; color: #EF4444;" title="Delete document">
+                        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  {% else %}
+    <!-- Empty State -->
+    <div class="card" style="text-align: center; padding: 3.5rem 1.5rem;">
+      <div style="width: 56px; height: 56px; border-radius: 50%; background-color: var(--primary-50); color: var(--primary-600); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+        <svg style="width: 28px; height: 28px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+      </div>
+      <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+        No Study Materials Found
+      </h3>
+      <p style="color: var(--text-muted); font-size: 0.85rem; max-width: 440px; margin: 0 auto 1.5rem;">
+        Upload your syllabus, lecture notes, textbook chapters, or previous question papers. ExamPilot will extract text, chunk content, and power your AI Tutor.
+      </p>
+      <button onclick="openUploadModal()" class="btn btn-primary" style="font-size: 0.85rem;">
+        Upload Your First PDF Document
+      </button>
+    </div>
+  {% endif %}
+
+</div>
+
+<!-- Upload Modal -->
+<div id="uploadModal" style="display: none; position: fixed; inset: 0; background-color: rgba(15, 23, 42, 0.6); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; position: relative;">
+    
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+        Upload Study Material
+      </h3>
+      <button onclick="closeUploadModal()" style="background: none; border: none; cursor: pointer; color: var(--text-muted);">
+        <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <form method="POST" action="{{ url_for('main.materials_upload') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label class="form-label" for="modal_subject_id">Select Subject *</label>
+        <select id="modal_subject_id" name="subject_id" class="form-select" required>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }}{% if s.code and not s.code.startswith('-') %} ({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label" for="document_type">Document Type *</label>
+          <select id="document_type" name="document_type" class="form-select" required>
+            <option value="notes" selected>Class Notes</option>
+            <option value="syllabus">Syllabus PDF</option>
+            <option value="pyq">PYQ Paper</option>
+            <option value="reference">Reference / Textbook</option>
+            <option value="other">Other Academic PDF</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="academic_year">Academic Year / Term (Optional)</label>
+          <input type="text" id="academic_year" name="academic_year" class="form-control" placeholder="e.g. 2024-2025">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="doc_title">Document Title *</label>
+        <input type="text" id="doc_title" name="title" class="form-control" placeholder="e.g. Chapter 4 - Thermodynamics Lecture Notes" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="pdf_file">Select PDF File (Max 25MB) *</label>
+        <input type="file" id="pdf_file" name="file" accept=".pdf" class="form-control" required style="padding: 0.5rem;" onchange="autoFillTitle(this)">
+        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;">
+          Supported: Standard searchable PDFs with extractable text. Scanned photo PDFs will be detected and flagged for OCR.
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem; margin-top: 1.5rem;">
+        <button type="button" onclick="closeUploadModal()" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="uploadSubmitBtn">
+          Upload and Extract Content
+        </button>
+      </div>
+    </form>
+
+  </div>
+</div>
+
+<script>
+  function openUploadModal(subjectId) {
+    const modal = document.getElementById('uploadModal');
+    const select = document.getElementById('modal_subject_id');
+    const targetId = subjectId || "{{ selected_subject_id or '' }}";
+    if (targetId && select) {
+      select.value = targetId;
+    }
+    modal.style.display = 'flex';
+  }
+
+  function closeUploadModal() {
+    const modal = document.getElementById('uploadModal');
+    modal.style.display = 'none';
+  }
+
+  function autoFillTitle(input) {
+    const titleInput = document.getElementById('doc_title');
+    if (input.files && input.files[0] && !titleInput.value) {
+      let rawName = input.files[0].name.replace(/\.[^/.]+$/, "");
+      rawName = rawName.replace(/[-_]/g, " ");
+      titleInput.value = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+    }
+  }
+
+  // Close modal on Escape
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeUploadModal();
+  });
+</script>
+{% endblock %}

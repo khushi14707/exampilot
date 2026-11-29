@@ -1,0 +1,624 @@
+{% extends "base.html" %}
+
+{% block title %}Synthesize Personalised Notes – ExamPilot{% endblock %}
+{% block breadcrumbs %}Cognitive AI / My Notes / Generate{% endblock %}
+
+{% block extra_head %}
+<!-- Markdown Parser, Sanitizer, and Mermaid Visualization -->
+<script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+<script>
+  if (typeof mermaid !== 'undefined') {
+    mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+  }
+</script>
+<style>
+  .gen-grid {
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 1.5rem;
+  }
+  @media (max-width: 900px) {
+    .gen-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .scope-card {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    background: var(--bg-surface);
+  }
+  .scope-card.active {
+    border-color: var(--primary-600);
+    background: var(--primary-50);
+  }
+  .notes-markdown h1, .notes-markdown h2, .notes-markdown h3 {
+    margin-top: 1.25rem;
+    margin-bottom: 0.5rem;
+    color: var(--text-primary);
+  }
+  .notes-markdown p {
+    line-height: 1.6;
+    margin-bottom: 0.85rem;
+  }
+  .notes-markdown ul, .notes-markdown ol {
+    padding-left: 1.25rem;
+    margin-bottom: 0.85rem;
+  }
+  .notes-markdown li {
+    margin-bottom: 0.35rem;
+    line-height: 1.5;
+  }
+  .notes-markdown table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+  }
+  .notes-markdown th, .notes-markdown td {
+    border: 1px solid var(--border-color);
+    padding: 0.5rem;
+    text-align: left;
+  }
+  .notes-markdown th {
+    background-color: var(--bg-hover);
+  }
+  .citation-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: #eef2ff;
+    color: #3730a3;
+    padding: 0.2rem 0.55rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    margin-right: 0.35rem;
+    margin-bottom: 0.35rem;
+    border: 1px solid #c7d2fe;
+  }
+  .spinner-anim {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255,255,255,.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 1s ease-in-out infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1300px; margin: 0 auto; padding-bottom: 3rem;">
+  
+  <div style="margin-bottom: 1.25rem;">
+    <a href="{{ url_for('main.notes') }}" style="color: var(--text-muted); font-size: 0.85rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; margin-bottom: 0.5rem;">
+      &larr; Back to Notes Library
+    </a>
+    <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+      Personalised Study Notes Synthesizer
+    </h2>
+    <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0.25rem 0 0 0;">
+      Generate curriculum-grounded revision notes tailored to your learning pace and academic level.
+    </p>
+  </div>
+
+  <div class="gen-grid">
+    
+    <!-- Left Configuration Panel -->
+    <div class="card" style="padding: 1.25rem; height: fit-content;">
+      <h3 style="font-size: 1rem; font-weight: 700; margin: 0 0 1rem 0; color: var(--text-primary);">
+        Generation Parameters
+      </h3>
+
+      <form id="notesGenerateForm" onsubmit="event.preventDefault(); triggerGenerate();">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <!-- 1. Subject Selector -->
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Subject *</label>
+          <select id="genSubjectSelect" class="form-select" onchange="onSubjectChange(this.value)" required style="font-size: 0.85rem;">
+            <option value="">-- Choose Subject --</option>
+            {% for s in subjects %}
+              <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+                {{ s.name }} {% if s.code %}({{ s.code }}){% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- 2. Scope Selector -->
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Generation Scope</label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-bottom: 0.5rem;">
+            <div class="scope-card active" id="scopeCardTopic" onclick="selectScope('topic')">
+              <div style="font-weight: 600; font-size: 0.8rem;">Single Topic</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">Focused revision on one specific concept</div>
+            </div>
+            <div class="scope-card" id="scopeCardUnit" onclick="selectScope('unit')">
+              <div style="font-weight: 600; font-size: 0.8rem;">Complete Unit</div>
+              <div style="font-size: 0.7rem; color: var(--text-muted);">Full chapter summary covering all topics</div>
+            </div>
+          </div>
+          <input type="hidden" id="genScope" value="topic">
+        </div>
+
+        <!-- Unit Selector -->
+        <div class="form-group" id="unitSelectGroup" style="margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Syllabus Unit</label>
+          <select id="genUnitSelect" class="form-select" onchange="onUnitChange(this.value)" style="font-size: 0.85rem;">
+            <option value="">-- Select Unit --</option>
+            {% for u in units %}
+              <option value="{{ u.id }}" {% if selected_unit_id == u.id %}selected{% endif %}>
+                Unit {{ u.unit_number }}: {{ u.title }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Topic Selector (Visible for Single Topic) -->
+        <div class="form-group" id="topicSelectGroup" style="margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Topic *</label>
+          <select id="genTopicSelect" class="form-select" style="font-size: 0.85rem;">
+            <option value="">-- Select Topic --</option>
+          </select>
+        </div>
+
+        <!-- 3. Notes Style -->
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Notes Style</label>
+          <select id="genStyleSelect" class="form-select" style="font-size: 0.85rem;">
+            <option value="exam_oriented" {% if user.notes_style == 'exam_oriented' or not user.notes_style %}selected{% endif %}>
+              Exam-Oriented (2, 5 & 10 Mark Answers + PYQs)
+            </option>
+            <option value="short" {% if user.notes_style == 'short' %}selected{% endif %}>
+              Short Notes (High-Yield Summary & Formulas)
+            </option>
+            <option value="detailed" {% if user.notes_style == 'detailed' %}selected{% endif %}>
+              Detailed Comprehensive (Full Depth & Proofs)
+            </option>
+            <option value="concept_oriented" {% if user.notes_style == 'concept_oriented' %}selected{% endif %}>
+              Concept-Oriented (Analogies & Intuitive Reasoning)
+            </option>
+          </select>
+        </div>
+
+        <!-- 4. Learning Level & Language Overrides -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 1rem;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 0.75rem; font-weight: 600;">Pace / Level</label>
+            <select id="genLevelSelect" class="form-select" style="font-size: 0.8rem; padding: 0.4rem 0.6rem;">
+              <option value="beginner" {% if user.learning_level == 'beginner' %}selected{% endif %}>Beginner</option>
+              <option value="intermediate" {% if user.learning_level == 'intermediate' or not user.learning_level %}selected{% endif %}>Intermediate</option>
+              <option value="advanced" {% if user.learning_level == 'advanced' %}selected{% endif %}>Advanced</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" style="font-size: 0.75rem; font-weight: 600;">Language</label>
+            <select id="genLanguageSelect" class="form-select" style="font-size: 0.8rem; padding: 0.4rem 0.6rem;">
+              <option value="en" {% if user.content_language == 'en' or not user.content_language %}selected{% endif %}>English</option>
+              <option value="simple_en" {% if user.content_language == 'simple_en' %}selected{% endif %}>Simple English</option>
+              <option value="hi" {% if user.content_language == 'hi' %}selected{% endif %}>Hindi</option>
+              <option value="hinglish" {% if user.content_language == 'hinglish' %}selected{% endif %}>Hinglish</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 5. Source Material Filter -->
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label class="form-label" style="font-size: 0.8rem; font-weight: 600;">Grounding Materials</label>
+          <select id="genSourceFilter" class="form-select" style="font-size: 0.85rem;">
+            <option value="all">All Uploaded Study Materials</option>
+            <option value="notes">Class Notes Only</option>
+            <option value="syllabus">Syllabus Documents Only</option>
+            <option value="pyq">PYQ Papers Only</option>
+            <option value="reference">Reference Textbooks Only</option>
+          </select>
+        </div>
+
+        <!-- 6. Include Visual Diagram Toggle -->
+        <div class="form-group" style="margin-bottom: 1.25rem;">
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+            <input type="checkbox" id="genIncludeDiagram" checked style="width: 16px; height: 16px; accent-color: var(--primary-600);">
+            <span style="font-weight: 500;">Generate Flowchart / Mind Map</span>
+          </label>
+        </div>
+
+        <!-- Generate Button -->
+        <button type="submit" id="generateBtn" class="btn btn-primary" style="width: 100%; padding: 0.65rem; font-size: 0.9rem; justify-content: center; font-weight: 600;">
+          <span id="btnText">Synthesize Personalised Notes</span>
+          <span id="btnSpinner" style="display: none; margin-left: 0.5rem;" class="spinner-anim"></span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Right Live Preview & Results Workspace -->
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      
+      <!-- Placeholder / Empty State -->
+      <div id="previewPlaceholder" class="card" style="padding: 3rem 2rem; text-align: center; border-radius: var(--radius-md);">
+        <div style="width: 60px; height: 60px; margin: 0 auto 1rem; border-radius: 50%; background: var(--primary-50); display: flex; align-items: center; justify-content: center; color: var(--primary-600);">
+          <svg style="width: 30px; height: 30px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+        </div>
+        <h4 style="font-size: 1.15rem; font-weight: 700; margin: 0 0 0.5rem 0;">Ready to Synthesize</h4>
+        <p style="color: var(--text-muted); font-size: 0.88rem; max-width: 440px; margin: 0 auto; line-height: 1.5;">
+          Select your subject, choose a topic or unit, and click <strong>Synthesize Personalised Notes</strong>. Your grounded notes and diagrams will render here.
+        </p>
+      </div>
+
+      <!-- Live Loading Skeleton -->
+      <div id="previewLoading" class="card" style="padding: 2.5rem; text-align: center; display: none;">
+        <div class="spinner-anim" style="width: 36px; height: 36px; border-width: 4px; border-top-color: var(--primary-600); border-color: rgba(99, 102, 241, 0.2); margin-bottom: 1rem;"></div>
+        <h4 style="font-size: 1.1rem; font-weight: 700; margin: 0 0 0.5rem 0;">Synthesizing Grounded Notes...</h4>
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0;">
+          Analyzing syllabus concepts, retrieving relevant textbook excerpts, structuring exam solutions, and generating visual diagrams.
+        </p>
+      </div>
+
+      <!-- Generated Notes Preview Card -->
+      <div id="previewResultCard" class="card" style="display: none; padding: 1.5rem; border-radius: var(--radius-md);">
+        
+        <!-- Action Toolbar at top of results -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.85rem; flex-wrap: wrap; gap: 0.75rem;">
+          <div>
+            <span class="badge" id="previewSubjectBadge" style="background: var(--primary-100); color: var(--primary-800); font-weight: 600; font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 4px;"></span>
+            <span class="badge" id="previewLangBadge" style="background: #e0e7ff; color: #3730a3; font-weight: 600; font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 4px; margin-left: 0.35rem;"></span>
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button onclick="triggerGenerate()" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.4rem 0.8rem;">
+              <svg style="width: 14px; height: 14px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Regenerate
+            </button>
+            <button id="saveNoteBtn" onclick="saveGeneratedNote()" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.4rem 1rem; font-weight: 600;">
+              <svg style="width: 15px; height: 15px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg>
+              Save to My Notes
+            </button>
+          </div>
+        </div>
+
+        <!-- Note Title -->
+        <h2 id="previewTitle" style="font-size: 1.4rem; font-weight: 700; color: var(--text-primary); margin: 0 0 1rem 0;"></h2>
+
+        <!-- Visual Diagram Card if present -->
+        <div id="previewDiagramContainer" style="display: none; margin-bottom: 1.5rem; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.35rem;">
+            <svg style="width: 16px; height: 16px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+            Conceptual Architecture / Flow Diagram
+          </div>
+          <div id="previewDiagramOutput" style="overflow-x: auto; text-align: center; min-height: 120px;"></div>
+        </div>
+
+        <!-- Markdown Content -->
+        <div id="previewMarkdownOutput" class="notes-markdown" style="font-size: 0.92rem; color: var(--text-primary); line-height: 1.6;"></div>
+
+        <!-- Grounding Citations Footer -->
+        <div id="previewCitationsContainer" style="margin-top: 2rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
+          <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem;">
+            Verified Grounding Sources & Page References
+          </div>
+          <div id="previewCitationsList" style="display: flex; flex-wrap: wrap; gap: 0.4rem;"></div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  let currentGeneratedNote = null;
+  let subjectSyllabusCache = {};
+
+  // Scope toggle handler
+  function selectScope(scope) {
+    document.getElementById('genScope').value = scope;
+    if (scope === 'topic') {
+      document.getElementById('scopeCardTopic').classList.add('active');
+      document.getElementById('scopeCardUnit').classList.remove('active');
+      document.getElementById('topicSelectGroup').style.display = 'block';
+    } else {
+      document.getElementById('scopeCardUnit').classList.add('active');
+      document.getElementById('scopeCardTopic').classList.remove('active');
+      document.getElementById('topicSelectGroup').style.display = 'none';
+    }
+  }
+
+  // Load subject syllabus on change
+  async function onSubjectChange(subjectId) {
+    const unitSelect = document.getElementById('genUnitSelect');
+    const topicSelect = document.getElementById('genTopicSelect');
+    unitSelect.innerHTML = '<option value="">-- Select Unit --</option>';
+    topicSelect.innerHTML = '<option value="">-- Select Topic --</option>';
+
+    if (!subjectId) return;
+
+    try {
+      if (!subjectSyllabusCache[subjectId]) {
+        const resp = await fetch(`/api/subjects/${subjectId}/syllabus-tree`);
+        const data = await resp.json();
+        if (data.success) {
+          subjectSyllabusCache[subjectId] = data.units || [];
+        }
+      }
+
+      const units = subjectSyllabusCache[subjectId] || [];
+      units.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `Unit ${u.unit_number}: ${u.title}`;
+        unitSelect.appendChild(opt);
+      });
+    } catch (e) {
+      console.error("Failed to load syllabus tree", e);
+    }
+  }
+
+  // Populate topics on unit change
+  function onUnitChange(unitId) {
+    const subjectId = document.getElementById('genSubjectSelect').value;
+    const topicSelect = document.getElementById('genTopicSelect');
+    topicSelect.innerHTML = '<option value="">-- Select Topic --</option>';
+
+    if (!unitId || !subjectSyllabusCache[subjectId]) return;
+
+    const unit = subjectSyllabusCache[subjectId].find(u => String(u.id) === String(unitId));
+    if (unit && unit.topics) {
+      unit.topics.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.title;
+        topicSelect.appendChild(opt);
+      });
+    }
+  }
+
+  // Synthesize notes trigger
+  async function triggerGenerate() {
+    const subjectId = document.getElementById('genSubjectSelect').value;
+    if (!subjectId) {
+      alert("Please select a subject.");
+      return;
+    }
+
+    const scope = document.getElementById('genScope').value;
+    const unitId = document.getElementById('genUnitSelect').value;
+    const topicId = document.getElementById('genTopicSelect').value;
+
+    if (scope === 'topic' && !topicId && !unitId) {
+      alert("Please select a topic or unit to generate notes.");
+      return;
+    }
+
+    // Toggle loading states
+    document.getElementById('previewPlaceholder').style.display = 'none';
+    document.getElementById('previewResultCard').style.display = 'none';
+    document.getElementById('previewLoading').style.display = 'block';
+
+    const btn = document.getElementById('generateBtn');
+    btn.disabled = true;
+    document.getElementById('btnText').textContent = 'Synthesizing...';
+    document.getElementById('btnSpinner').style.display = 'inline-block';
+
+    const payload = {
+      subject_id: parseInt(subjectId),
+      scope: scope,
+      unit_id: unitId ? parseInt(unitId) : null,
+      topic_id: topicId ? parseInt(topicId) : null,
+      notes_style: document.getElementById('genStyleSelect').value,
+      learning_level: document.getElementById('genLevelSelect').value,
+      language: document.getElementById('genLanguageSelect').value,
+      source_filter: document.getElementById('genSourceFilter').value,
+      include_diagram: document.getElementById('genIncludeDiagram').checked
+    };
+
+    try {
+      const resp = await fetch('/api/notes/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
+        },
+        body: JSON.stringify(payload)
+      });
+
+      const res = await resp.json();
+      if (!res.success) {
+        alert("Error generating notes: " + (res.error || "Unknown error"));
+        document.getElementById('previewLoading').style.display = 'none';
+        document.getElementById('previewPlaceholder').style.display = 'block';
+        return;
+      }
+
+      currentGeneratedNote = res.notes;
+      renderNotePreview(res.notes);
+    } catch (err) {
+      console.error(err);
+      alert("Network error occurred while generating notes.");
+      document.getElementById('previewLoading').style.display = 'none';
+      document.getElementById('previewPlaceholder').style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      document.getElementById('btnText').textContent = 'Synthesize Personalised Notes';
+      document.getElementById('btnSpinner').style.display = 'none';
+    }
+  }
+
+  // Render preview into DOM
+  function renderNotePreview(note) {
+    document.getElementById('previewLoading').style.display = 'none';
+    document.getElementById('previewResultCard').style.display = 'block';
+
+    document.getElementById('previewTitle').textContent = note.title;
+    
+    // Subject badge
+    const subSelect = document.getElementById('genSubjectSelect');
+    const subText = subSelect.options[subSelect.selectedIndex].text;
+    document.getElementById('previewSubjectBadge').textContent = subText;
+    document.getElementById('previewLangBadge').textContent = (note.language || 'en').toUpperCase();
+
+    // Render Markdown
+    let rawHtml = '';
+    if (typeof marked !== 'undefined') {
+      rawHtml = marked.parse(note.content_markdown || '');
+    } else {
+      rawHtml = '<pre>' + (note.content_markdown || '') + '</pre>';
+    }
+
+    const previewCont = document.getElementById('previewMarkdownOutput');
+    if (typeof DOMPurify !== 'undefined') {
+      previewCont.innerHTML = DOMPurify.sanitize(rawHtml);
+    } else {
+      previewCont.textContent = rawHtml;
+    }
+
+    // Transform embedded mermaid code blocks into visual diagram wrappers
+    const codeBlocks = previewCont.querySelectorAll('pre code');
+    codeBlocks.forEach((codeEl, idx) => {
+      const cls = codeEl.className || '';
+      const text = codeEl.textContent.trim();
+      const isMermaid = cls.includes('mermaid') || text.startsWith('flowchart') || text.startsWith('graph') || text.startsWith('sequenceDiagram') || text.startsWith('classDiagram');
+      
+      if (isMermaid) {
+        const preEl = codeEl.closest('pre');
+        if (preEl) {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'mermaid-block-wrapper';
+          wrapper.style.margin = '1.5rem 0';
+          wrapper.style.textAlign = 'center';
+          wrapper.style.overflowX = 'auto';
+          wrapper.style.background = 'var(--bg-surface, #ffffff)';
+          wrapper.style.border = '1px solid var(--border-color, #e2e8f0)';
+          wrapper.style.borderRadius = '8px';
+          wrapper.style.padding = '1.25rem';
+          
+          const mDiv = document.createElement('div');
+          mDiv.className = 'mermaid';
+          mDiv.id = 'preview-embed-mermaid-' + idx;
+          mDiv.textContent = text;
+          
+          wrapper.appendChild(mDiv);
+          preEl.replaceWith(wrapper);
+        }
+      }
+    });
+
+    // Render Diagram if present
+    const diagCont = document.getElementById('previewDiagramContainer');
+    const diagOut = document.getElementById('previewDiagramOutput');
+    if (note.diagram_code && note.diagram_code.trim()) {
+      diagCont.style.display = 'block';
+      const cleanDiagram = note.diagram_code.trim();
+      const diagId = 'mermaid-preview-' + Math.floor(Math.random() * 100000);
+      diagOut.innerHTML = `<div class="mermaid" id="${diagId}">${cleanDiagram}</div>`;
+    } else {
+      diagCont.style.display = 'none';
+      diagOut.innerHTML = '';
+    }
+
+    // Safely render all Mermaid nodes with fallback
+    if (typeof mermaid !== 'undefined') {
+      const allNodes = Array.from(document.querySelectorAll('#previewResultCard .mermaid'));
+      allNodes.forEach((node) => {
+        try {
+          mermaid.run({ nodes: [node] });
+        } catch (e) {
+          console.warn("Mermaid render error", e);
+          const parent = node.closest('.mermaid-block-wrapper') || node.parentElement;
+          if (parent) {
+            parent.innerHTML = `
+              <div style="padding: 1.25rem; border: 1px dashed var(--border-color, #e2e8f0); background: var(--bg-hover, #f8fafc); border-radius: 8px; text-align: center;">
+                <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                  <svg style="width: 18px; height: 18px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                  <span>Conceptual Flow Diagram</span>
+                </div>
+                <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Interactive diagram preview generated.</p>
+              </div>
+            `;
+          }
+        }
+      });
+    }
+
+    // Render Citations
+    const citList = document.getElementById('previewCitationsList');
+    citList.innerHTML = '';
+    const citations = note.citations || [];
+    if (citations.length > 0) {
+      citations.forEach(c => {
+        const pill = document.createElement('div');
+        pill.className = 'citation-pill';
+        pill.innerHTML = `
+          <svg style="width:12px; height:12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span>${c.doc_title || 'Document'}${c.page_num ? ' (Page ' + c.page_num + ')' : ''}</span>
+        `;
+        citList.appendChild(pill);
+      });
+    } else {
+      citList.innerHTML = '<span style="font-size:0.8rem; color:var(--text-muted); font-style:italic;">No direct citations available in uploaded materials. Standard curriculum context applied.</span>';
+    }
+
+    // Scroll smoothly to results
+    document.getElementById('previewResultCard').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // Save note to library
+  async function saveGeneratedNote() {
+    if (!currentGeneratedNote) return;
+
+    const btn = document.getElementById('saveNoteBtn');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    try {
+      const resp = await fetch('/api/notes/save', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
+        },
+        body: JSON.stringify(currentGeneratedNote)
+      });
+
+      const res = await resp.json();
+      if (res.success && res.note_id) {
+        window.location.href = `/notes/${res.note_id}`;
+      } else {
+        alert("Failed to save note: " + (res.error || "Unknown error"));
+        btn.disabled = false;
+        btn.innerHTML = `<svg style="width:15px; height:15px; margin-right:0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/></svg> Save to My Notes`;
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Network error while saving note.");
+      btn.disabled = false;
+    }
+  }
+
+  // Initial trigger if query parameters passed
+  document.addEventListener('DOMContentLoaded', () => {
+    const preSubject = "{{ selected_subject_id or '' }}";
+    const preTopic = "{{ selected_topic_id or '' }}";
+    const preUnit = "{{ selected_unit_id or '' }}";
+    if (preSubject) {
+      onSubjectChange(preSubject).then(() => {
+        if (preUnit) {
+          document.getElementById('genUnitSelect').value = preUnit;
+          onUnitChange(preUnit);
+          if (preTopic) {
+            document.getElementById('genTopicSelect').value = preTopic;
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

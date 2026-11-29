@@ -1,0 +1,608 @@
+{% extends "base.html" %}
+
+{% block title %}Progress & Analytics – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Progress & Analytics{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto; padding-bottom: 3rem;">
+
+  <!-- Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Academic Progress & Analytics
+      </h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);">
+        Comprehensive performance metrics, mastery progression, and quiz score trajectory derived strictly from database records.
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Take Assessment
+      </a>
+      <a href="{{ url_for('main.planner') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        Study Planner
+      </a>
+    </div>
+  </div>
+
+  <!-- Subject Filter -->
+  <div class="card" style="margin-bottom: 1.5rem; padding: 0.85rem 1.25rem;">
+    <form method="GET" action="{{ url_for('main.analytics') }}" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+      <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin: 0;">Filter by Subject:</label>
+      <div style="min-width: 240px;">
+        <select name="subject_id" class="form-select" style="font-size: 0.85rem;" onchange="this.form.submit()">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }}{% if s.code %} ({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if selected_subject_id %}
+      <a href="{{ url_for('main.analytics') }}" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.8rem;">Clear Filter</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- KPI Metrics Grid (Real DB values, zero mock data) -->
+  <div class="kpi-grid" style="margin-bottom: 2rem;">
+    <div class="kpi-card">
+      <div class="kpi-icon indigo">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Quizzes Attempted</h3>
+        <div class="kpi-value">{{ metrics.total_quizzes }}</div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon green">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Average Quiz Score</h3>
+        <div class="kpi-value">{{ metrics.avg_quiz_score }}%</div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon amber">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Average Mastery</h3>
+        <div class="kpi-value">{{ metrics.avg_mastery }}%</div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon rose">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Weak Topics</h3>
+        <div class="kpi-value">{{ metrics.weak_topics_count }}</div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon green">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Mastered Concepts (≥80%)</h3>
+        <div class="kpi-value">{{ metrics.mastered_topics }}</div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon indigo">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Tasks Completed</h3>
+        <div class="kpi-value">{{ metrics.completed_tasks }}/{{ metrics.total_tasks }} ({{ metrics.task_completion_pct }}%)</div>
+      </div>
+    </div>
+
+    <!-- Phase 6: Study Streak & Velocity -->
+    <div class="kpi-card">
+      <div class="kpi-icon amber">
+        <span style="font-size: 1.5rem;">🔥</span>
+      </div>
+      <div class="kpi-info">
+        <h3>Study Streak</h3>
+        <div class="kpi-value">{{ streak.current_streak }} {{ 'Day' if streak.current_streak == 1 else 'Days' }}</div>
+        <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.15rem;">
+          Best: {{ streak.longest_streak }}d • {% if streak.is_active_today %}Active today ✨{% else %}Pending today{% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dedicated Prominent Topic Mastery Radar Card -->
+  <div class="card" style="padding: 1.75rem; margin-bottom: 2rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+          Topic Mastery Radar
+        </h3>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+          Curriculum topic mastery distribution based on assessment results.
+        </p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span style="font-size: 0.78rem; font-weight: 600; color: var(--primary-600); background: var(--primary-50); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); border: 1px solid var(--primary-100);">
+          Scale: 0% – 100% Mastery
+        </span>
+      </div>
+    </div>
+    
+    <div id="radarContainer" class="radar-chart-container">
+      <canvas id="analyticsRadarChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Secondary Charts Row: Score Progression Trend & Planned vs Completed Hours -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+    <!-- Quiz Score Progression Trend -->
+    <div class="card" style="padding: 1.5rem;">
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Quiz Score Progression Trajectory
+      </h3>
+      <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+        Chronological percentage trend over recent assessments.
+      </p>
+      <div id="trendContainer" style="min-height: 280px; display: flex; align-items: center; justify-content: center;">
+        <canvas id="analyticsTrendChart" height="280"></canvas>
+      </div>
+    </div>
+
+    <!-- Phase 6: Planned vs Completed Study Hours -->
+    <div class="card" style="padding: 1.5rem;">
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Planned vs Completed Study Hours
+      </h3>
+      <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">
+        Daily study hours allocated vs completed across recent study days.
+      </p>
+      <div id="hoursContainer" style="min-height: 280px; display: flex; align-items: center; justify-content: center;">
+        <canvas id="analyticsHoursChart" height="280"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase 6: Syllabus Completion Overview Table -->
+  {% if syllabus_overview and syllabus_overview | length > 0 %}
+  <div class="card" style="padding: 1.5rem; margin-bottom: 2rem;">
+    <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+      Curriculum Syllabus Completion Overview
+    </h3>
+    <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+      Progress towards full mastery across all enrolled subject syllabi.
+    </p>
+
+    <div style="overflow-x: auto;">
+      <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem;">
+        <thead>
+          <tr style="border-bottom: 2px solid var(--border-color); text-align: left; color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase;">
+            <th style="padding: 0.65rem 0.75rem;">Subject</th>
+            <th style="padding: 0.65rem 0.75rem; text-align: center;">Total Topics</th>
+            <th style="padding: 0.65rem 0.75rem; text-align: center;">Assessed</th>
+            <th style="padding: 0.65rem 0.75rem; text-align: center;">Mastered (≥80%)</th>
+            <th style="padding: 0.65rem 0.75rem; text-align: right;">Completion Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for sub in syllabus_overview %}
+          <tr style="border-bottom: 1px solid var(--border-light);">
+            <td style="padding: 0.75rem; font-weight: 600; color: var(--text-primary);">
+              {{ sub.subject_name }} {% if sub.subject_code %}<span style="color: var(--text-muted); font-size: 0.78rem;">({{ sub.subject_code }})</span>{% endif %}
+            </td>
+            <td style="padding: 0.75rem; text-align: center;">{{ sub.total_topics }}</td>
+            <td style="padding: 0.75rem; text-align: center;">{{ sub.assessed_topics }}</td>
+            <td style="padding: 0.75rem; text-align: center; color: #10b981; font-weight: 600;">{{ sub.mastered_topics }}</td>
+            <td style="padding: 0.75rem; text-align: right;">
+              <span class="badge {% if sub.completion_pct >= 80 %}badge-success{% elif sub.completion_pct >= 40 %}badge-info{% else %}badge-warning{% endif %}">
+                {{ sub.completion_pct }}%
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Recent Attempts Table -->
+  {% if recent_attempts %}
+  <div class="card" style="padding: 1.5rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+        Recent Quiz Performance Records
+      </h3>
+      <a href="{{ url_for('main.quiz_history') }}" style="font-size: 0.8rem; color: var(--primary-600); text-decoration: none; font-weight: 600;">
+        Full History &rarr;
+      </a>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+      {% for att in recent_attempts %}
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--bg-hover); border-radius: var(--radius-sm); border: 1px solid var(--border-light);">
+        <div>
+          <div style="font-weight: 600; color: var(--text-primary); font-size: 0.92rem;">{{ att.title }}</div>
+          <div style="font-size: 0.78rem; color: var(--text-muted);">
+            {{ att.subject_name }} • {{ att.attempted_at[:16] if att.attempted_at else 'Recent' }}
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.85rem;">
+          <span class="badge {% if att.percentage >= 80 %}badge-success{% elif att.percentage >= 60 %}badge-info{% elif att.percentage >= 40 %}badge-warning{% else %}badge-danger{% endif %}">
+            {{ att.percentage }}% ({{ att.score }}/{{ att.total_possible }} pts)
+          </span>
+          <a href="{{ url_for('main.quiz_attempt_review', attempt_id=att.id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.7rem; font-size: 0.78rem;">
+            Review
+          </a>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const radarData = {{ radar_data | tojson | safe }};
+  const scoreTrends = {{ score_trends | tojson | safe }};
+
+  // 1. Render Mastery Radar Chart (Robust, Responsive & Large Format)
+  let radarChartInstance = null;
+
+  function getThemeColors() {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    return {
+      isDark,
+      textColor: isDark ? '#E2E8F0' : '#334155',
+      gridColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)',
+      angleLineColor: isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.1)',
+      tickColor: isDark ? '#94A3B8' : '#64748B',
+      tooltipBg: isDark ? '#1E293B' : '#0F172A',
+      tooltipBorder: isDark ? '#334155' : '#CBD5E1',
+      tooltipText: '#FFFFFF',
+      radarFill: isDark ? 'rgba(99, 102, 241, 0.28)' : 'rgba(99, 102, 241, 0.22)',
+      radarStroke: isDark ? 'rgba(129, 140, 248, 1)' : 'rgba(79, 70, 229, 1)',
+      radarPoint: isDark ? 'rgba(129, 140, 248, 1)' : 'rgba(79, 70, 229, 1)'
+    };
+  }
+
+  function renderRadarChart() {
+    const radarCanvas = document.getElementById('analyticsRadarChart');
+    const radarContainer = document.getElementById('radarContainer');
+    if (!radarCanvas || !radarContainer) return;
+
+    // Destroy existing chart instance to prevent memory leaks or duplicate rendering
+    if (radarChartInstance) {
+      radarChartInstance.destroy();
+      radarChartInstance = null;
+    }
+
+    if (!radarData || !radarData.labels || radarData.labels.length === 0 || !radarData.has_data) {
+      radarContainer.innerHTML = `
+        <div style="padding: 3rem 1rem; text-align: center; color: var(--text-muted); width: 100%;">
+          <svg style="width: 48px; height: 48px; margin: 0 auto 0.75rem; display: block; opacity: 0.6;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <p style="font-size: 0.95rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">No Topic Mastery Data Recorded Yet</p>
+          <p style="font-size: 0.85rem; max-width: 380px; margin: 0 auto;">Take a practice quiz or self-assess topics in Weak Topics Radar to map your curriculum strengths.</p>
+        </div>
+      `;
+      return;
+    }
+
+    const colors = getThemeColors();
+    const isSmall = window.innerWidth <= 768;
+    const isMobileSmall = window.innerWidth <= 480;
+    const count = radarData.labels.length;
+
+    if (count >= 3) {
+      radarChartInstance = new Chart(radarCanvas, {
+        type: 'radar',
+        data: {
+          labels: radarData.labels,
+          datasets: [{
+            label: 'Mastery Score %',
+            data: radarData.scores,
+            backgroundColor: colors.radarFill,
+            borderColor: colors.radarStroke,
+            borderWidth: 2.5,
+            pointBackgroundColor: colors.radarPoint,
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 2,
+            pointRadius: isMobileSmall ? 3.5 : (isSmall ? 4.5 : 5.5),
+            pointHoverRadius: 7.5,
+            pointHoverBackgroundColor: '#ffffff',
+            pointHoverBorderColor: colors.radarStroke,
+            pointHoverBorderWidth: 2.5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: {
+            duration: 400
+          },
+          layout: {
+            padding: {
+              top: 15,
+              bottom: 15,
+              left: isSmall ? 10 : 25,
+              right: isSmall ? 10 : 25
+            }
+          },
+          plugins: {
+            legend: {
+              display: false
+            },
+            tooltip: {
+              backgroundColor: colors.tooltipBg,
+              borderColor: colors.tooltipBorder,
+              borderWidth: 1,
+              titleColor: colors.tooltipText,
+              bodyColor: colors.tooltipText,
+              titleFont: { size: 13, weight: '600' },
+              bodyFont: { size: 12 },
+              padding: 10,
+              cornerRadius: 8,
+              displayColors: false,
+              callbacks: {
+                title: function(items) {
+                  return items[0].label || '';
+                },
+                label: function(context) {
+                  return `Calculated Mastery: ${context.raw}%`;
+                }
+              }
+            }
+          },
+          scales: {
+            r: {
+              beginAtZero: true,
+              min: 0,
+              max: 100,
+              ticks: {
+                stepSize: 20,
+                backdropColor: 'transparent',
+                color: colors.tickColor,
+                font: {
+                  size: isMobileSmall ? 9 : 11,
+                  weight: '500'
+                }
+              },
+              grid: {
+                color: colors.gridColor,
+                lineWidth: 1
+              },
+              angleLines: {
+                color: colors.angleLineColor,
+                lineWidth: 1
+              },
+              pointLabels: {
+                color: colors.textColor,
+                font: {
+                  size: isMobileSmall ? 10 : (isSmall ? 11 : 13),
+                  weight: '600',
+                  family: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
+                },
+                padding: isMobileSmall ? 6 : (isSmall ? 10 : 14),
+                callback: function(label) {
+                  if (typeof label === 'string' && label.length > 20) {
+                    const words = label.split(' ');
+                    const lines = [];
+                    let cur = '';
+                    words.forEach(w => {
+                      if ((cur + ' ' + w).trim().length > 18) {
+                        if (cur) lines.push(cur.trim());
+                        cur = w;
+                      } else {
+                        cur += (cur ? ' ' : '') + w;
+                      }
+                    });
+                    if (cur) lines.push(cur.trim());
+                    return lines;
+                  }
+                  return label;
+                }
+              }
+            }
+          }
+        }
+      });
+    } else {
+      // 1 or 2 data points: render as clean horizontal bar chart to prevent single-line radar collapse
+      radarChartInstance = new Chart(radarCanvas, {
+        type: 'bar',
+        data: {
+          labels: radarData.labels,
+          datasets: [{
+            label: 'Mastery Score %',
+            data: radarData.scores,
+            backgroundColor: colors.isDark ? 'rgba(99, 102, 241, 0.5)' : 'rgba(99, 102, 241, 0.4)',
+            borderColor: colors.radarStroke,
+            borderWidth: 1.5,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  return `Calculated Mastery: ${context.raw}%`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              min: 0,
+              max: 100,
+              ticks: {
+                stepSize: 20,
+                color: colors.tickColor,
+                callback: function(val) { return val + '%'; }
+              },
+              grid: { color: colors.gridColor }
+            },
+            y: {
+              ticks: {
+                color: colors.textColor,
+                font: { weight: '600' }
+              },
+              grid: { display: false }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  // Initial render
+  renderRadarChart();
+
+  // Resize listener to adapt pointLabels font and spacing without re-initialization loops
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (radarChartInstance) {
+        const isMobileSmall = window.innerWidth <= 480;
+        const isSmall = window.innerWidth <= 768;
+        const expectedSize = isMobileSmall ? 10 : (isSmall ? 11 : 13);
+        const currentSize = radarChartInstance.options.scales.r.pointLabels.font.size;
+        if (expectedSize !== currentSize) {
+          renderRadarChart();
+        } else {
+          radarChartInstance.resize();
+        }
+      }
+    }, 150);
+  });
+
+  // Re-render radar on theme switch to ensure contrast matches current theme
+  const themeToggle = document.getElementById('themeToggleBtn');
+  if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+      setTimeout(() => {
+        if (radarChartInstance) {
+          renderRadarChart();
+        }
+      }, 50);
+    });
+  }
+
+  // 2. Render Score Trend Chart
+  const trendCanvas = document.getElementById('analyticsTrendChart');
+  if (trendCanvas && scoreTrends && scoreTrends.length > 0) {
+    const trendLabels = scoreTrends.map(t => t.quiz_title.length > 18 ? t.quiz_title.substring(0, 16) + '...' : t.quiz_title);
+    const trendPercentages = scoreTrends.map(t => t.percentage);
+
+    new Chart(trendCanvas, {
+      type: 'line',
+      data: {
+        labels: trendLabels,
+        datasets: [{
+          label: 'Quiz Score %',
+          data: trendPercentages,
+          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          borderColor: 'rgba(16, 185, 129, 1)',
+          borderWidth: 2.5,
+          pointBackgroundColor: 'rgba(16, 185, 129, 1)',
+          pointRadius: 4,
+          fill: true,
+          tension: 0.25
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            max: 100,
+            ticks: { stepSize: 20 }
+          }
+        }
+      }
+    });
+  } else if (trendCanvas) {
+    document.getElementById('trendContainer').innerHTML = `
+      <div style="padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.88rem;">
+        No quiz score trends recorded yet. Complete quizzes to view your trajectory.
+      </div>
+    `;
+  }
+
+  // 3. Render Planned vs Completed Hours Chart
+  const hoursData = {{ hours_breakdown | tojson | safe }};
+  const hoursCanvas = document.getElementById('analyticsHoursChart');
+  if (hoursCanvas && hoursData && (hoursData.labels || (Array.isArray(hoursData) && hoursData.length > 0))) {
+    const hoursLabels = hoursData.labels || hoursData.map(d => d.date.substring(5));
+    const plannedHours = hoursData.planned_hours || hoursData.map(d => d.planned_hours);
+    const completedHours = hoursData.completed_hours || hoursData.map(d => d.completed_hours);
+
+    new Chart(hoursCanvas, {
+      type: 'bar',
+      data: {
+        labels: hoursLabels,
+        datasets: [
+          {
+            label: 'Planned Hours',
+            data: plannedHours,
+            backgroundColor: 'rgba(99, 102, 241, 0.4)',
+            borderColor: 'rgba(99, 102, 241, 1)',
+            borderWidth: 1
+          },
+          {
+            label: 'Completed Hours',
+            data: completedHours,
+            backgroundColor: 'rgba(16, 185, 129, 0.7)',
+            borderColor: 'rgba(16, 185, 129, 1)',
+            borderWidth: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            title: { display: true, text: 'Hours' }
+          }
+        }
+      }
+    });
+  } else if (hoursCanvas) {
+    document.getElementById('hoursContainer').innerHTML = `
+      <div style="padding: 2rem; text-align: center; color: var(--text-muted); font-size: 0.88rem;">
+        No study tasks recorded in the last 14 days. Create a study plan to track daily study velocity.
+      </div>
+    `;
+  }
+});
+</script>
+{% endblock %}

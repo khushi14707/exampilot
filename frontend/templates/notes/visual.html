@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+
+{% block title %}Visual Learning Explorer – ExamPilot{% endblock %}
+{% block breadcrumbs %}Cognitive AI / Visual Learning Explorer{% endblock %}
+
+{% block extra_head %}
+<!-- Mermaid Visualization Library -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+<script>
+  if (typeof mermaid !== 'undefined') {
+    mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+  }
+</script>
+<style>
+  .visual-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 1.5rem;
+  }
+  @media (max-width: 900px) {
+    .visual-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .diagram-type-pill {
+    padding: 0.45rem 0.85rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    transition: all 0.15s ease;
+  }
+  .diagram-type-pill.active {
+    background: var(--primary-600);
+    color: #ffffff;
+    border-color: var(--primary-600);
+  }
+  .spinner-anim {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    border: 3px solid rgba(99, 102, 241, 0.2);
+    border-radius: 50%;
+    border-top-color: var(--primary-600);
+    animation: spin 1s ease-in-out infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1300px; margin: 0 auto; padding-bottom: 3rem;">
+  
+  <div style="margin-bottom: 1.25rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem;">
+      <div>
+        <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.35rem 0;">
+          Visual Learning & Diagram Explorer
+        </h2>
+        <p style="color: var(--text-muted); font-size: 0.88rem; margin: 0;">
+          Understand complex curriculum concepts through auto-synthesized mind maps, process flows, and architecture diagrams.
+        </p>
+      </div>
+      <div>
+        <a href="{{ url_for('main.notes') }}" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+          &larr; Back to Notes
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div class="visual-grid">
+    
+    <!-- Left Navigation / Selector Column -->
+    <div class="card" style="padding: 1.25rem; height: fit-content;">
+      <h3 style="font-size: 0.95rem; font-weight: 700; margin: 0 0 1rem 0; color: var(--text-primary);">
+        Select Concept
+      </h3>
+
+      <div class="form-group" style="margin-bottom: 1rem;">
+        <label class="form-label" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">
+          Subject
+        </label>
+        <select id="vSubjectSelect" class="form-select" onchange="onVSubjectChange(this.value)" style="font-size: 0.85rem;">
+          <option value="">-- Choose Subject --</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1rem;">
+        <label class="form-label" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">
+          Syllabus Unit
+        </label>
+        <select id="vUnitSelect" class="form-select" onchange="onVUnitChange(this.value)" style="font-size: 0.85rem;">
+          <option value="">-- Select Unit --</option>
+        </select>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted);">
+          Topic
+        </label>
+        <select id="vTopicSelect" class="form-select" onchange="onVTopicSelected(this.value)" style="font-size: 0.85rem;">
+          <option value="">-- Select Topic --</option>
+        </select>
+      </div>
+
+      <!-- Diagram Types -->
+      <div style="margin-bottom: 1rem;">
+        <label class="form-label" style="font-size: 0.75rem; font-weight: 600; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem;">
+          Diagram Style
+        </label>
+        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+          <button type="button" class="diagram-type-pill active" data-type="flowchart" onclick="changeDiagramType('flowchart', this)">
+            Flowchart & Hierarchy
+          </button>
+          <button type="button" class="diagram-type-pill" data-type="mindmap" onclick="changeDiagramType('mindmap', this)">
+            Mind Map & Concept Web
+          </button>
+          <button type="button" class="diagram-type-pill" data-type="process" onclick="changeDiagramType('process', this)">
+            Process / Execution Flow
+          </button>
+          <button type="button" class="diagram-type-pill" data-type="architecture" onclick="changeDiagramType('architecture', this)">
+            System Architecture
+          </button>
+        </div>
+      </div>
+
+      <button id="vRenderBtn" onclick="loadTopicDiagram()" class="btn btn-primary" style="width: 100%; justify-content: center; font-size: 0.85rem; padding: 0.55rem; font-weight: 600;">
+        Render Diagram
+      </button>
+    </div>
+
+    <!-- Right Workspace Column -->
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      
+      <!-- Placeholder / Initial State -->
+      <div id="vPlaceholder" class="card" style="padding: 3.5rem 2rem; text-align: center; border-radius: var(--radius-md);">
+        <div style="width: 60px; height: 60px; margin: 0 auto 1rem; border-radius: 50%; background: var(--primary-50); display: flex; align-items: center; justify-content: center; color: var(--primary-600);">
+          <svg style="width: 30px; height: 30px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+        </div>
+        <h4 style="font-size: 1.15rem; font-weight: 700; margin: 0 0 0.5rem 0;">Explore Concepts Visually</h4>
+        <p style="color: var(--text-muted); font-size: 0.88rem; max-width: 440px; margin: 0 auto; line-height: 1.5;">
+          Choose a subject and topic from the left panel to synthesize an interactive visual diagram with structured conceptual explanations.
+        </p>
+      </div>
+
+      <!-- Loading State -->
+      <div id="vLoading" class="card" style="padding: 3rem; text-align: center; display: none; border-radius: var(--radius-md);">
+        <div class="spinner-anim" style="margin-bottom: 1rem;"></div>
+        <h4 style="font-size: 1.05rem; font-weight: 700; margin: 0 0 0.35rem 0;">Synthesizing Visual Diagram...</h4>
+        <p style="color: var(--text-muted); font-size: 0.82rem; margin: 0;">
+          Structuring nodes, connections, and pedagogical relationships based on your study materials.
+        </p>
+      </div>
+
+      <!-- Diagram & Explanation Display -->
+      <div id="vResultCard" class="card" style="display: none; padding: 1.5rem; border-radius: var(--radius-md);">
+        
+        <!-- Header -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+          <div>
+            <span class="badge" id="vResultBadge" style="background: var(--primary-100); color: var(--primary-800); font-weight: 600; font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 4px; margin-bottom: 0.35rem; display: inline-block;"></span>
+            <h2 id="vResultTitle" style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin: 0;"></h2>
+          </div>
+          <div>
+            <a id="vGenerateNotesLink" href="#" class="btn btn-primary" style="font-size: 0.82rem; padding: 0.45rem 0.85rem;">
+              Generate Full Notes for this Topic &rarr;
+            </a>
+          </div>
+        </div>
+
+        <!-- Diagram Canvas -->
+        <div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.5rem; margin-bottom: 1.5rem; overflow-x: auto; text-align: center; min-height: 250px;">
+          <div id="vMermaidCanvas"></div>
+        </div>
+
+        <!-- Explanation Breakdown -->
+        <div>
+          <h4 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.5rem 0; display: flex; align-items: center; gap: 0.35rem;">
+            <svg style="width: 16px; height: 16px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Diagram Overview & Logical Flow
+          </h4>
+          <p id="vExplanationText" style="font-size: 0.9rem; line-height: 1.6; color: var(--text-secondary); margin: 0 0 1rem 0;"></p>
+          
+          <div id="vKeyElementsContainer">
+            <h5 style="font-size: 0.85rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin: 0 0 0.4rem 0;">Key Components</h5>
+            <ul id="vKeyElementsList" style="padding-left: 1.25rem; font-size: 0.88rem; color: var(--text-primary); margin: 0; line-height: 1.5;"></ul>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  let currentDiagramType = 'flowchart';
+  let vSyllabusCache = {};
+
+  function changeDiagramType(type, btn) {
+    currentDiagramType = type;
+    document.querySelectorAll('.diagram-type-pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    
+    // If topic is already loaded, re-render
+    const topicId = document.getElementById('vTopicSelect').value;
+    if (topicId) {
+      loadTopicDiagram();
+    }
+  }
+
+  async function onVSubjectChange(subjectId) {
+    const unitSelect = document.getElementById('vUnitSelect');
+    const topicSelect = document.getElementById('vTopicSelect');
+    unitSelect.innerHTML = '<option value="">-- Select Unit --</option>';
+    topicSelect.innerHTML = '<option value="">-- Select Topic --</option>';
+
+    if (!subjectId) return;
+
+    try {
+      if (!vSyllabusCache[subjectId]) {
+        const resp = await fetch(`/api/subjects/${subjectId}/syllabus-tree`);
+        const data = await resp.json();
+        if (data.success) {
+          vSyllabusCache[subjectId] = data.units || [];
+        }
+      }
+
+      const units = vSyllabusCache[subjectId] || [];
+      units.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.id;
+        opt.textContent = `Unit ${u.unit_number}: ${u.title}`;
+        unitSelect.appendChild(opt);
+      });
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
+  function onVUnitChange(unitId) {
+    const subjectId = document.getElementById('vSubjectSelect').value;
+    const topicSelect = document.getElementById('vTopicSelect');
+    topicSelect.innerHTML = '<option value="">-- Select Topic --</option>';
+
+    if (!unitId || !vSyllabusCache[subjectId]) return;
+
+    const unit = vSyllabusCache[subjectId].find(u => String(u.id) === String(unitId));
+    if (unit && unit.topics) {
+      unit.topics.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = t.title;
+        topicSelect.appendChild(opt);
+      });
+    }
+  }
+
+  function onVTopicSelected(topicId) {
+    if (topicId) {
+      loadTopicDiagram();
+    }
+  }
+
+  async function loadTopicDiagram() {
+    const topicId = document.getElementById('vTopicSelect').value;
+    if (!topicId) {
+      alert("Please select a topic to view its diagram.");
+      return;
+    }
+
+    document.getElementById('vPlaceholder').style.display = 'none';
+    document.getElementById('vResultCard').style.display = 'none';
+    document.getElementById('vLoading').style.display = 'block';
+
+    try {
+      const resp = await fetch(`/api/topics/${topicId}/visual?type=${currentDiagramType}`);
+      const data = await resp.json();
+
+      if (!data.success) {
+        alert("Failed to synthesize diagram: " + (data.error || "Unknown error"));
+        document.getElementById('vLoading').style.display = 'none';
+        document.getElementById('vPlaceholder').style.display = 'block';
+        return;
+      }
+
+      renderVisualResult(data);
+    } catch (e) {
+      console.error(e);
+      alert("Network error loading diagram.");
+      document.getElementById('vLoading').style.display = 'none';
+      document.getElementById('vPlaceholder').style.display = 'block';
+    }
+  }
+
+  function renderVisualResult(data) {
+    document.getElementById('vLoading').style.display = 'none';
+    document.getElementById('vResultCard').style.display = 'block';
+
+    const subSelect = document.getElementById('vSubjectSelect');
+    const subText = subSelect.options[subSelect.selectedIndex].text;
+    document.getElementById('vResultBadge').textContent = subText;
+    document.getElementById('vResultTitle').textContent = data.topic_title;
+
+    // Link to generate full notes
+    const subjectId = document.getElementById('vSubjectSelect').value;
+    document.getElementById('vGenerateNotesLink').href = `/notes/generate?subject_id=${subjectId}&topic_id=${data.topic_id}`;
+
+    // Explanation & elements
+    document.getElementById('vExplanationText').textContent = data.explanation || 'Visual representation of core concept components.';
+    const list = document.getElementById('vKeyElementsList');
+    list.innerHTML = '';
+    (data.key_elements || []).forEach(el => {
+      const li = document.createElement('li');
+      li.textContent = el;
+      list.appendChild(li);
+    });
+
+    // Mermaid Diagram
+    const canvas = document.getElementById('vMermaidCanvas');
+    const diagId = 'mermaid-visual-' + Math.floor(Math.random() * 100000);
+    const code = (data.diagram_code || '').trim();
+    canvas.innerHTML = `<div class="mermaid" id="${diagId}">${code}</div>`;
+
+    if (typeof mermaid !== 'undefined') {
+      try {
+        mermaid.run({ nodes: [document.getElementById(diagId)] });
+      } catch (err) {
+        console.warn("Mermaid error", err);
+        canvas.innerHTML = `
+          <div style="padding: 1.5rem; border: 1px dashed var(--border-color); background: var(--bg-hover); border-radius: 8px; text-align: center;">
+            <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+              <svg style="width: 18px; height: 18px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+              <span>Visual Concept Schematic</span>
+            </div>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 0.75rem 0;">A structured schematic representation for ${escapeHtml(data.topic_title || 'this topic')} has been generated.</p>
+            <div style="display: inline-block; text-align: left; background: var(--bg-surface); padding: 0.85rem 1.25rem; border: 1px solid var(--border-light); border-radius: 6px; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5;">
+              ${escapeHtml(data.summary || data.explanation || 'Review topic notes and curriculum details for complete visual structure.')}
+            </div>
+          </div>
+        `;
+      }
+    }
+  }
+
+  // Pre-load if parameters present in URL
+  document.addEventListener('DOMContentLoaded', () => {
+    const preSubject = "{{ selected_subject_id or '' }}";
+    const preTopic = "{{ selected_topic_id or '' }}";
+    if (preSubject) {
+      onVSubjectChange(preSubject).then(() => {
+        if (preTopic) {
+          // Find unit containing this topic
+          const units = vSyllabusCache[preSubject] || [];
+          for (let u of units) {
+            const found = (u.topics || []).some(t => String(t.id) === String(preTopic));
+            if (found) {
+              document.getElementById('vUnitSelect').value = u.id;
+              onVUnitChange(u.id);
+              document.getElementById('vTopicSelect').value = preTopic;
+              loadTopicDiagram();
+              break;
+            }
+          }
+        }
+      });
+    }
+  });
+</script>
+{% endblock %}

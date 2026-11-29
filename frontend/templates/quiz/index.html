@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+
+{% block title %}Smart Quizzes – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Practice & Quiz{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto;">
+
+  <!-- Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Smart Practice & Quizzes
+      </h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);">
+        Adaptive assessments grounded in your syllabus. Test understanding, track mastery, and identify knowledge gaps.
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="{{ url_for('main.quiz_history') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Attempt History
+      </a>
+      <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Create New Quiz
+      </a>
+    </div>
+  </div>
+
+  <!-- Subject Filter Bar -->
+  <div class="card" style="margin-bottom: 1.5rem; padding: 0.85rem 1.25rem;">
+    <form method="GET" action="{{ url_for('main.quiz') }}" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+      <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin: 0;">Filter by Subject:</label>
+      <div style="min-width: 240px;">
+        <select name="subject_id" class="form-select" style="font-size: 0.85rem;" onchange="this.form.submit()">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }}{% if s.code %} ({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if selected_subject_id %}
+      <a href="{{ url_for('main.quiz') }}" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.8rem;">Clear Filter</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Recent Attempts Summary (if any) -->
+  {% if recent_attempts %}
+  <div class="card" style="margin-bottom: 1.75rem; padding: 1rem 1.25rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+      <h3 style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin: 0;">Recent Quiz Attempts</h3>
+      <a href="{{ url_for('main.quiz_history') }}" style="font-size: 0.8rem; color: var(--primary-600); text-decoration: none; font-weight: 600;">View all &rarr;</a>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem;">
+      {% for att in recent_attempts %}
+      <div style="padding: 0.75rem 1rem; background: var(--bg-hover); border-radius: var(--radius-sm); border: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <div style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); margin-bottom: 0.2rem;">
+            {{ att.title }}
+          </div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">
+            {{ att.attempted_at[:16] if att.attempted_at else 'Recent' }}
+          </div>
+        </div>
+        <div style="text-align: right;">
+          <span class="badge {% if att.percentage >= 80 %}badge-success{% elif att.percentage >= 60 %}badge-info{% elif att.percentage >= 40 %}badge-warning{% else %}badge-danger{% endif %}">
+            {{ att.percentage }}%
+          </span>
+          <div style="margin-top: 0.35rem;">
+            <a href="{{ url_for('main.quiz_attempt_review', attempt_id=att.id) }}" style="font-size: 0.75rem; color: var(--primary-600); text-decoration: underline;">Review</a>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Quizzes Grid -->
+  {% if quizzes %}
+  <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;">
+    {% for q in quizzes %}
+    <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; padding: 1.25rem; transition: transform 0.15s ease, box-shadow 0.15s ease;">
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem; gap: 0.5rem;">
+          <span style="font-size: 0.75rem; font-weight: 600; color: var(--primary-600); text-transform: uppercase; letter-spacing: 0.03em;">
+            {{ q.subject_name }}
+          </span>
+          <div style="display: flex; gap: 0.35rem;">
+            <span class="badge {% if q.difficulty == 'easy' %}badge-success{% elif q.difficulty == 'hard' %}badge-danger{% else %}badge-warning{% endif %}" style="font-size: 0.7rem; text-transform: capitalize;">
+              {{ q.difficulty or 'Medium' }}
+            </span>
+            <span class="badge badge-info" style="font-size: 0.7rem; text-transform: capitalize;">
+              {% if q.language == 'hinglish' %}Hinglish
+              {% elif q.language == 'hi' %}Hindi
+              {% elif q.language == 'simple_en' %}Simple EN
+              {% else %}English{% endif %}
+            </span>
+          </div>
+        </div>
+
+        <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.4rem; line-height: 1.35;">
+          {{ q.title }}
+        </h3>
+
+        {% if q.topic_title %}
+        <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+          Topic: <strong>{{ q.topic_title }}</strong>
+        </div>
+        {% elif q.unit_title %}
+        <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.75rem;">
+          Unit: <strong>{{ q.unit_title }}</strong>
+        </div>
+        {% endif %}
+
+        <div style="display: flex; gap: 1rem; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+          <span>📝 {{ q.question_count }} questions</span>
+          {% if q.time_limit_mins and q.time_limit_mins > 0 %}
+          <span>⏱️ {{ q.time_limit_mins }} mins</span>
+          {% else %}
+          <span>⏱️ Untimed</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 0.85rem;">
+        <form method="POST" action="{{ url_for('main.quiz_delete', quiz_id=q.id) }}" onsubmit="return confirm('Are you sure you want to delete this quiz?');" style="margin: 0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-secondary" style="padding: 0.35rem 0.6rem; font-size: 0.75rem; color: var(--danger-color);" title="Delete Quiz">
+            <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+          </button>
+        </form>
+
+        <a href="{{ url_for('main.quiz_take', quiz_id=q.id) }}" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.45rem 1rem;">
+          Take Quiz &rarr;
+        </a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <!-- Empty State -->
+  <div class="empty-state" style="padding: 3rem 1.5rem; text-align: center; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+    <div class="empty-icon" style="margin: 0 auto 1rem; width: 56px; height: 56px; background: rgba(99, 102, 241, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-600);">
+      <svg style="width: 28px; height: 28px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    </div>
+    <h3 class="empty-title" style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+      No Quizzes Available
+    </h3>
+    <p class="empty-desc" style="font-size: 0.88rem; color: var(--text-muted); max-width: 480px; margin: 0 auto 1.5rem;">
+      Synthesize targeted quizzes grounded in your uploaded syllabus units, textbooks, or specific weak topics.
+    </p>
+    <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary">
+      <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+      Generate Your First Quiz
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

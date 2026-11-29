@@ -1,0 +1,682 @@
+{% extends "base.html" %}
+
+{% block title %}AI Tutor – ExamPilot{% endblock %}
+{% block breadcrumbs %}Cognitive AI / RAG AI Tutor{% endblock %}
+
+{% block extra_head %}
+<!-- Markdown, Sanitizer, and Mermaid Visualization Libraries with Local Embedded Fallback -->
+<script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1200px; margin: 0 auto; height: calc(100vh - 140px); display: flex; flex-direction: column;">
+  
+  <div style="display: grid; grid-template-columns: 300px 1fr; gap: 1.25rem; flex: 1; min-height: 0;">
+    
+    <!-- Left Sidebar: Conversations & Subject Filter -->
+    <div class="card" style="display: flex; flex-direction: column; padding: 1rem; overflow: hidden;">
+      
+      <!-- Action: New Chat -->
+      <button onclick="startNewConversation()" class="btn btn-primary" style="width: 100%; font-size: 0.85rem; margin-bottom: 1rem; justify-content: center;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Academic Session
+      </button>
+
+      <!-- Subject Filter -->
+      <div class="form-group" style="margin-bottom: 0.85rem;">
+        <label class="form-label" style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted);">
+          Filter By Subject
+        </label>
+        <select id="sidebarSubjectFilter" class="form-select" style="font-size: 0.8rem; padding: 0.45rem 0.65rem;" onchange="onSubjectFilterChange(this.value)">
+          <option value="">All Uploaded Subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id|string %}selected{% endif %}>
+              {{ s.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700; margin-bottom: 0.5rem;">
+        Recent Sessions
+      </div>
+
+      <!-- Conversations List -->
+      <div id="conversationList" style="flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; padding-right: 0.25rem;">
+        {% if conversations %}
+          {% for c in conversations %}
+            <div 
+              class="conv-item {% if active_conversation and active_conversation.id == c.id %}active{% endif %}"
+              onclick="loadConversation({{ c.id }})"
+              data-id="{{ c.id }}"
+              style="padding: 0.65rem 0.75rem; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid {% if active_conversation and active_conversation.id == c.id %}var(--primary-600){% else %}transparent{% endif %}; background-color: {% if active_conversation and active_conversation.id == c.id %}var(--primary-50){% else %}var(--bg-hover){% endif %}; transition: all 0.15s ease; display: flex; justify-content: space-between; align-items: center;"
+            >
+              <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: 0.8rem; font-weight: 500; color: var(--text-primary);">
+                {{ c.title }}
+                {% if c.subject_name %}
+                  <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: normal;">{{ c.subject_name }}</div>
+                {% endif %}
+              </div>
+              <button onclick="deleteConversation(event, {{ c.id }})" style="background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 0.2rem;" title="Delete session">
+                <svg style="width: 13px; height: 13px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div style="font-size: 0.8rem; color: var(--text-muted); text-align: center; padding: 2rem 0.5rem;">
+            No sessions yet. Ask your first academic question below!
+          </div>
+        {% endif %}
+      </div>
+
+    </div>
+
+    <!-- Right Area: Chat Interface -->
+    <div class="card" style="display: flex; flex-direction: column; padding: 0; overflow: hidden;">
+      
+      <!-- Chat Header -->
+      <div style="padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; background-color: var(--bg-hover);">
+        <div>
+          <div id="chatHeaderTitle" style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">
+            {{ active_conversation.title if active_conversation else 'AI Tutor Academic Session' }}
+          </div>
+          <div style="font-size: 0.75rem; color: var(--text-muted);">
+            Grounded in your uploaded syllabus & study materials. Fixed English interface.
+          </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          {% if active_conversation %}
+            <button onclick="clearCurrentChat()" class="btn btn-secondary" style="font-size: 0.75rem; padding: 0.35rem 0.65rem;">
+              Clear Messages
+            </button>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Messages Stream Area -->
+      <div id="messagesContainer" style="flex: 1; overflow-y: auto; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
+        {% if messages %}
+          {% for m in messages %}
+            {% if m.role == 'user' %}
+              <!-- User Message -->
+              <div style="display: flex; justify-content: flex-end;">
+                <div style="max-width: 80%; background-color: var(--primary-600); color: #FFFFFF; padding: 0.85rem 1rem; border-radius: 14px 14px 2px 14px; font-size: 0.875rem; line-height: 1.45; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+                  {{ m.content }}
+                </div>
+              </div>
+            {% else %}
+              <!-- Assistant Message -->
+              <div style="display: flex; justify-content: flex-start; gap: 0.75rem; max-width: 90%;">
+                <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-600), #8B5CF6); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0;">
+                  EP
+                </div>
+                <div style="flex: 1;">
+                  <div class="assistant-raw-content" style="display: none;">{{ m.content }}</div>
+                  <div class="assistant-content markdown-rendered" style="background-color: var(--bg-hover); border: 1px solid var(--border-light); padding: 1rem 1.15rem; border-radius: 2px 14px 14px 14px; font-size: 0.875rem; line-height: 1.5; color: var(--text-primary);">
+                    <!-- Rendered by client-side markdown/mermaid engine -->
+                  </div>
+
+                  <!-- Citations Section -->
+                  {% if m.sources and m.sources|length > 0 %}
+                    <div style="margin-top: 0.5rem; padding: 0.65rem 0.85rem; background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+                      <div style="font-size: 0.72rem; font-weight: 700; color: #4F46E5; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.35rem;">
+                        <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                        Verified Source References ({{ m.sources|length }})
+                      </div>
+                      <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+                        {% for src in m.sources %}
+                          <div style="font-size: 0.75rem; color: #475569; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+                            <div>
+                              <strong>{{ src.document_title }}</strong> &bull; Page {{ src.page_number }}
+                              <div style="font-size: 0.7rem; color: #64748B; margin-top: 0.15rem; font-style: italic;">
+                                "{{ src.preview }}"
+                              </div>
+                            </div>
+                            {% if src.material_id %}
+                              <a href="{{ url_for('main.materials_download', material_id=src.material_id) }}" target="_blank" style="font-size: 0.7rem; color: #4F46E5; font-weight: 600; white-space: nowrap;">
+                                View PDF &rarr;
+                              </a>
+                            {% endif %}
+                          </div>
+                        {% endfor %}
+                      </div>
+                    </div>
+                  {% endif %}
+                </div>
+              </div>
+            {% endif %}
+          {% endfor %}
+        {% else %}
+          <!-- Empty State -->
+          <div style="text-align: center; margin: auto; max-width: 440px; padding: 2rem 1rem;">
+            <div style="width: 50px; height: 50px; border-radius: 50%; background: var(--primary-50); color: var(--primary-600); display: flex; align-items: center; justify-content: center; margin: 0 auto 0.75rem;">
+              <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+            </div>
+            <h4 style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">Ask Your RAG AI Tutor</h4>
+            <p style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">
+              Type an academic question or concept. The tutor will search your uploaded study materials, extract exact page citations, and generate answers in your preferred language.
+            </p>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Bottom Question Input Area -->
+      <div style="padding: 1rem 1.25rem; border-top: 1px solid var(--border-light); background-color: var(--bg-card);">
+        
+        <!-- Controls row: Language override & Subject select -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; font-size: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span style="color: var(--text-muted); font-weight: 500;">Content Language:</span>
+            <select id="tutorLanguageSelect" class="form-select" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; width: auto;">
+              <option value="en" {% if current_user.content_language == 'en' %}selected{% endif %}>English</option>
+              <option value="simple_en" {% if current_user.content_language == 'simple_en' %}selected{% endif %}>Simple English</option>
+              <option value="hinglish" {% if current_user.content_language == 'hinglish' %}selected{% endif %}>Hinglish</option>
+              <option value="hi" {% if current_user.content_language == 'hi' %}selected{% endif %}>Hindi (हिंदी)</option>
+            </select>
+          </div>
+          <div style="font-size: 0.72rem; color: var(--text-muted);">
+            * Website interface remains in English.
+          </div>
+        </div>
+
+        <form id="tutorAskForm" onsubmit="handleSendQuestion(event)" style="display: flex; gap: 0.75rem;">
+          <input type="hidden" name="csrf_token" id="csrfToken" value="{{ csrf_token() }}">
+          <input type="hidden" id="activeConversationId" value="{{ active_conversation.id if active_conversation else '' }}">
+          
+          <textarea 
+            id="questionInput" 
+            rows="2" 
+            placeholder="Ask a question about your uploaded materials, syllabus or notes..." 
+            class="form-control" 
+            style="font-size: 0.85rem; resize: none;" 
+            required
+            onkeydown="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); handleSendQuestion(event); }"
+          ></textarea>
+
+          <button type="submit" id="sendBtn" class="btn btn-primary" style="padding: 0 1.25rem; font-size: 0.85rem; display: flex; align-items: center; justify-content: center; gap: 0.35rem; align-self: flex-end; height: 50px;">
+            <span>Ask</span>
+            <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+          </button>
+        </form>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  let activeConvId = document.getElementById('activeConversationId').value;
+
+  // Initialize Mermaid if loaded
+  if (typeof mermaid !== 'undefined') {
+    try {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'default',
+        securityLevel: 'loose'
+      });
+    } catch (e) {
+      console.warn("Mermaid init notice:", e);
+    }
+  }
+
+  // Restore preferred content language from session/local storage
+  const langSelect = document.getElementById('tutorLanguageSelect');
+  if (langSelect) {
+    const savedLang = localStorage.getItem('exampilot_tutor_content_language');
+    if (savedLang && ['en', 'simple_en', 'hinglish', 'hi'].includes(savedLang)) {
+      langSelect.value = savedLang;
+    }
+    langSelect.addEventListener('change', (e) => {
+      localStorage.setItem('exampilot_tutor_content_language', e.target.value);
+    });
+  }
+
+  function scrollToBottom() {
+    const container = document.getElementById('messagesContainer');
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    await renderExistingAssistantMessages();
+    scrollToBottom();
+  });
+
+  async function renderExistingAssistantMessages() {
+    const rawHolders = document.querySelectorAll('.assistant-raw-content');
+    for (const rawEl of rawHolders) {
+      const rawText = rawEl.textContent || '';
+      const targetDiv = rawEl.nextElementSibling;
+      if (rawText && targetDiv) {
+        const { html, diagrams } = renderMarkdownAndDiagrams(rawText);
+        targetDiv.innerHTML = html;
+        await renderDiagrams(diagrams);
+      }
+    }
+  }
+
+  // Robust Markdown & Diagram Parser
+  function renderMarkdownAndDiagrams(rawText) {
+    if (!rawText) return { html: '', diagrams: [] };
+
+    // 1. Extract and replace ```mermaid ... ``` code blocks
+    let diagrams = [];
+    let textWithoutRawMermaid = rawText.replace(/```mermaid\s*([\s\S]*?)```/gi, function(match, code) {
+      const diagId = 'mermaid-' + Math.random().toString(36).substr(2, 9);
+      diagrams.push({ id: diagId, code: code.trim() });
+      return `\n\n<div id="${diagId}" class="mermaid-block-wrapper" data-code="${escapeHtmlAttr(code.trim())}"></div>\n\n`;
+    });
+
+    // 2. Parse Markdown (using marked.js if available, or robust embedded fallback)
+    let renderedHtml = '';
+    if (typeof marked !== 'undefined' && marked.parse) {
+      try {
+        renderedHtml = marked.parse(textWithoutRawMermaid);
+      } catch (err) {
+        renderedHtml = fallbackMarkdownParse(textWithoutRawMermaid);
+      }
+    } else {
+      renderedHtml = fallbackMarkdownParse(textWithoutRawMermaid);
+    }
+
+    // 3. Sanitize HTML (DOMPurify if available, preserving SVG & styling attributes)
+    if (typeof DOMPurify !== 'undefined' && DOMPurify.sanitize) {
+      renderedHtml = DOMPurify.sanitize(renderedHtml, {
+        ADD_TAGS: ['div', 'span', 'svg', 'path', 'g', 'circle', 'text', 'line', 'polygon', 'rect'],
+        ADD_ATTR: ['id', 'class', 'style', 'viewBox', 'fill', 'stroke', 'stroke-width', 'data-code', 'target', 'href']
+      });
+    } else {
+      renderedHtml = escapeHtml(renderedHtml);
+    }
+
+    return { html: renderedHtml, diagrams: diagrams };
+  }
+
+  // Embedded Offline Markdown Parser Fallback
+  function fallbackMarkdownParse(md) {
+    if (!md) return '';
+    let out = md;
+
+    // Code blocks
+    out = out.replace(/```([a-z0-9_-]*)\n([\s\S]*?)```/gi, function(m, lang, code) {
+      return `<pre style="background:#0F172A; color:#E2E8F0; padding:0.75rem 1rem; border-radius:6px; overflow-x:auto; font-size:0.82rem; margin:0.75rem 0;"><code>${escapeHtml(code.trim())}</code></pre>`;
+    });
+
+    // Inline code
+    out = out.replace(/`([^`]+)`/g, '<code style="background:var(--bg-card, #F1F5F9); border:1px solid var(--border-light, #E2E8F0); padding:0.15rem 0.35rem; border-radius:4px; font-size:0.82rem; font-family:monospace; color:#4F46E5;">$1</code>');
+
+    // Headings
+    out = out.replace(/^### (.*$)/gim, '<h4 style="font-size:0.95rem; font-weight:700; margin:1rem 0 0.4rem 0; color:var(--text-primary);">$1</h4>');
+    out = out.replace(/^## (.*$)/gim, '<h3 style="font-size:1.05rem; font-weight:700; margin:1.2rem 0 0.5rem 0; color:var(--text-primary);">$1</h3>');
+    out = out.replace(/^# (.*$)/gim, '<h2 style="font-size:1.15rem; font-weight:700; margin:1.3rem 0 0.6rem 0; color:var(--text-primary);">$1</h2>');
+
+    // Bold & Italic
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong style="font-weight:600; color:var(--text-primary);">$1</strong>');
+    out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+    // Lists & Paragraphs
+    let lines = out.split('\n');
+    let inUl = false;
+    let inOl = false;
+    let newLines = [];
+
+    for (let line of lines) {
+      let ulMatch = line.match(/^[-*]\s+(.*)$/);
+      let olMatch = line.match(/^(\d+)\.\s+(.*)$/);
+
+      if (ulMatch) {
+        if (!inUl) {
+          if (inOl) { newLines.push('</ol>'); inOl = false; }
+          newLines.push('<ul style="margin:0.4rem 0 0.65rem 1.25rem; padding-left:0.5rem; display:flex; flex-direction:column; gap:0.3rem;">');
+          inUl = true;
+        }
+        newLines.push(`<li style="line-height:1.5;">${ulMatch[1]}</li>`);
+      } else if (olMatch) {
+        if (!inOl) {
+          if (inUl) { newLines.push('</ul>'); inUl = false; }
+          newLines.push('<ol style="margin:0.4rem 0 0.65rem 1.25rem; padding-left:0.5rem; display:flex; flex-direction:column; gap:0.3rem;">');
+          inOl = true;
+        }
+        newLines.push(`<li style="line-height:1.5;">${olMatch[2]}</li>`);
+      } else {
+        if (inUl) { newLines.push('</ul>'); inUl = false; }
+        if (inOl) { newLines.push('</ol>'); inOl = false; }
+        if (line.trim()) {
+          if (!line.trim().startsWith('<h') && !line.trim().startsWith('<pre') && !line.trim().startsWith('<div')) {
+            newLines.push(`<p style="margin-bottom:0.6rem; line-height:1.55;">${line}</p>`);
+          } else {
+            newLines.push(line);
+          }
+        }
+      }
+    }
+    if (inUl) newLines.push('</ul>');
+    if (inOl) newLines.push('</ol>');
+
+    return newLines.join('\n');
+  }
+
+  // Render Mermaid diagrams or clean visual fallback
+  async function renderDiagrams(diagrams) {
+    if (!diagrams || !diagrams.length) return;
+
+    for (const diag of diagrams) {
+      const el = document.getElementById(diag.id);
+      if (!el) continue;
+
+      if (typeof mermaid !== 'undefined' && mermaid.render) {
+        try {
+          const renderId = 'svg-' + diag.id;
+          const { svg } = await mermaid.render(renderId, diag.code);
+          el.innerHTML = `<div class="mermaid-container" style="display:flex; justify-content:center; padding:0.75rem 0; overflow-x:auto;">${svg}</div>`;
+          continue;
+        } catch (err) {
+          console.warn("Mermaid SVG render failed, using visual schematic fallback:", err);
+        }
+      }
+
+      // Offline / Error visual fallback (NEVER show raw backtick code)
+      el.innerHTML = renderVisualDiagramFallback(diag.code);
+    }
+  }
+
+  function renderVisualDiagramFallback(code) {
+    const lines = code.split('\n').map(l => l.trim()).filter(l => l && !l.toLowerCase().startsWith('flowchart') && !l.toLowerCase().startsWith('graph'));
+    let rootNode = null;
+    let childNodes = [];
+
+    for (const line of lines) {
+      const relMatch = line.match(/(?:[A-Za-z0-9_-]+)\["([^"]+)"\]\s*(?:-->|---|==>)\s*(?:[A-Za-z0-9_-]+)\["([^"]+)"\]/);
+      if (relMatch) {
+        if (!rootNode) rootNode = relMatch[1].replace(/<br\s*\/?>/gi, ' &bull; ');
+        childNodes.push(relMatch[2].replace(/<br\s*\/?>/gi, ' &bull; '));
+        continue;
+      }
+      const singleMatch = line.match(/\["([^"]+)"\]/);
+      if (singleMatch) {
+        childNodes.push(singleMatch[1].replace(/<br\s*\/?>/gi, ' &bull; '));
+      }
+    }
+
+    if (!rootNode && childNodes.length > 0) {
+      rootNode = childNodes.shift();
+    }
+
+    if (rootNode || childNodes.length > 0) {
+      let cardsHtml = childNodes.map(c => `
+        <div style="background:#FFFFFF; border:1px solid #E2E8F0; border-radius:6px; padding:0.5rem 0.75rem; font-size:0.78rem; box-shadow:0 1px 2px rgba(0,0,0,0.03); display:flex; align-items:center; gap:0.4rem;">
+          <span style="color:#4F46E5; font-size:1rem; line-height:1;">&bull;</span>
+          <span style="color:#1E293B; font-weight:500;">${escapeHtml(c)}</span>
+        </div>
+      `).join('');
+
+      return `
+        <div style="margin:0.85rem 0; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; padding:0.85rem 1rem;">
+          <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#4F46E5; margin-bottom:0.6rem; display:flex; align-items:center; gap:0.35rem;">
+            <svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+            Concept Workflow & Structure
+          </div>
+          ${rootNode ? `<div style="background:#EEF2FF; border:1.5px solid #6366F1; border-radius:6px; padding:0.5rem 0.75rem; font-weight:700; color:#312E81; font-size:0.82rem; text-align:center; margin-bottom:0.6rem;">${escapeHtml(rootNode)}</div>` : ''}
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:0.45rem;">
+            ${cardsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    return `
+      <div style="margin:0.75rem 0; padding:0.65rem 0.85rem; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:6px; font-size:0.78rem; color:#475569;">
+        <strong>Concept Hierarchy:</strong> ${escapeHtml(code.replace(/flowchart\s+\w+|graph\s+\w+/gi, '').trim())}
+      </div>
+    `;
+  }
+
+  function escapeHtmlAttr(text) {
+    if (!text) return '';
+    return text.replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
+  async function handleSendQuestion(event) {
+    if (event) event.preventDefault();
+    const input = document.getElementById('questionInput');
+    const question = input.value.trim();
+    if (!question) return;
+
+    const lang = document.getElementById('tutorLanguageSelect').value;
+    const subjectId = document.getElementById('sidebarSubjectFilter').value;
+    const csrfToken = document.getElementById('csrfToken').value;
+    const sendBtn = document.getElementById('sendBtn');
+
+    // Append User Message to DOM immediately
+    appendUserMessage(question);
+    input.value = '';
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<span style="display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite;"></span>';
+
+    try {
+      const response = await fetch('/api/tutor/ask', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({
+          question: question,
+          conversation_id: activeConvId ? parseInt(activeConvId) : null,
+          subject_id: subjectId ? parseInt(subjectId) : null,
+          language: lang
+        })
+      });
+
+      const resData = await response.json();
+      if (resData.success) {
+        if (!activeConvId) {
+          activeConvId = resData.data.conversation_id;
+          document.getElementById('activeConversationId').value = activeConvId;
+          refreshConversationsList();
+        }
+        await appendAssistantMessage(resData.data.answer, resData.data.citations);
+      } else {
+        await appendAssistantMessage("**Error:** " + (resData.error || "Could not generate answer."));
+      }
+    } catch (err) {
+      await appendAssistantMessage("**Connection Error:** Failed to contact the AI Tutor. Please try again.");
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<span>Ask</span><svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>';
+      scrollToBottom();
+    }
+  }
+
+  function appendUserMessage(text) {
+    const container = document.getElementById('messagesContainer');
+    const msgDiv = document.createElement('div');
+    msgDiv.style.cssText = 'display: flex; justify-content: flex-end;';
+    msgDiv.innerHTML = `
+      <div style="max-width: 80%; background-color: var(--primary-600); color: #FFFFFF; padding: 0.85rem 1rem; border-radius: 14px 14px 2px 14px; font-size: 0.875rem; line-height: 1.45; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+        ${escapeHtml(text)}
+      </div>
+    `;
+    container.appendChild(msgDiv);
+    scrollToBottom();
+  }
+
+  async function appendAssistantMessage(answer, citations = []) {
+    const container = document.getElementById('messagesContainer');
+    const msgDiv = document.createElement('div');
+    msgDiv.style.cssText = 'display: flex; justify-content: flex-start; gap: 0.75rem; max-width: 90%;';
+
+    let citationsHtml = '';
+    if (citations && citations.length > 0) {
+      let items = citations.map(c => `
+        <div style="font-size: 0.75rem; color: #475569; display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem;">
+          <div>
+            <strong>${escapeHtml(c.document_title)}</strong> &bull; Page ${c.page_number}
+            <div style="font-size: 0.7rem; color: #64748B; margin-top: 0.15rem; font-style: italic;">
+              "${escapeHtml(c.preview)}"
+            </div>
+          </div>
+          ${c.material_id ? `<a href="/materials/${c.material_id}/download" target="_blank" style="font-size: 0.7rem; color: #4F46E5; font-weight: 600; white-space: nowrap;">View PDF &rarr;</a>` : ''}
+        </div>
+      `).join('');
+
+      citationsHtml = `
+        <div style="margin-top: 0.5rem; padding: 0.65rem 0.85rem; background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px;">
+          <div style="font-size: 0.72rem; font-weight: 700; color: #4F46E5; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.35rem;">
+            <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            Verified Source References (${citations.length})
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0.35rem;">${items}</div>
+        </div>
+      `;
+    }
+
+    const { html, diagrams } = renderMarkdownAndDiagrams(answer);
+
+    msgDiv.innerHTML = `
+      <div style="width: 32px; height: 32px; border-radius: 50%; background: linear-gradient(135deg, var(--primary-600), #8B5CF6); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; flex-shrink: 0;">
+        EP
+      </div>
+      <div style="flex: 1;">
+        <div class="assistant-content markdown-rendered" style="background-color: var(--bg-hover); border: 1px solid var(--border-light); padding: 1rem 1.15rem; border-radius: 2px 14px 14px 14px; font-size: 0.875rem; line-height: 1.5; color: var(--text-primary);">
+          ${html}
+        </div>
+        ${citationsHtml}
+      </div>
+    `;
+
+    container.appendChild(msgDiv);
+    await renderDiagrams(diagrams);
+    scrollToBottom();
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function loadConversation(convId) {
+    window.location.href = `/tutor?conversation_id=${convId}`;
+  }
+
+  function startNewConversation() {
+    window.location.href = '/tutor';
+  }
+
+  async function deleteConversation(event, convId) {
+    if (event) event.stopPropagation();
+    if (!confirm("Are you sure you want to delete this chat session?")) return;
+
+    const csrfToken = document.getElementById('csrfToken').value;
+    try {
+      const res = await fetch(`/api/tutor/conversations/${convId}`, {
+        method: 'DELETE',
+        headers: { 'X-CSRFToken': csrfToken }
+      });
+      if (res.ok) {
+        if (activeConvId == convId) {
+          window.location.href = '/tutor';
+        } else {
+          refreshConversationsList();
+        }
+      }
+    } catch (e) {
+      alert("Failed to delete session.");
+    }
+  }
+
+  async function clearCurrentChat() {
+    if (!activeConvId) return;
+    if (!confirm("Clear all messages from this session?")) return;
+
+    const csrfToken = document.getElementById('csrfToken').value;
+    try {
+      const res = await fetch(`/api/tutor/conversations/${activeConvId}/clear`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken }
+      });
+      if (res.ok) {
+        window.location.reload();
+      }
+    } catch (e) {
+      alert("Failed to clear messages.");
+    }
+  }
+
+  function onSubjectFilterChange(subjId) {
+    const url = new URL(window.location);
+    if (subjId) {
+      url.searchParams.set('subject_id', subjId);
+    } else {
+      url.searchParams.delete('subject_id');
+    }
+    window.location.href = url.toString();
+  }
+
+  async function refreshConversationsList() {
+    const res = await fetch('/api/tutor/conversations');
+    const data = await res.json();
+    if (data.conversations) {
+      const listEl = document.getElementById('conversationList');
+      listEl.innerHTML = data.conversations.map(c => `
+        <div 
+          class="conv-item ${c.id == activeConvId ? 'active' : ''}"
+          onclick="loadConversation(${c.id})"
+          data-id="${c.id}"
+          style="padding: 0.65rem 0.75rem; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid ${c.id == activeConvId ? 'var(--primary-600)' : 'transparent'}; background-color: ${c.id == activeConvId ? 'var(--primary-50)' : 'var(--bg-hover)'}; transition: all 0.15s ease; display: flex; justify-content: space-between; align-items: center;"
+        >
+          <div style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; font-size: 0.8rem; font-weight: 500; color: var(--text-primary);">
+            ${escapeHtml(c.title)}
+            ${c.subject_name ? `<div style="font-size: 0.7rem; color: var(--text-muted); font-weight: normal;">${escapeHtml(c.subject_name)}</div>` : ''}
+          </div>
+          <button onclick="deleteConversation(event, ${c.id})" style="background: none; border: none; cursor: pointer; color: var(--text-muted); padding: 0.2rem;" title="Delete session">
+            <svg style="width: 13px; height: 13px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      `).join('');
+    }
+  }
+</script>
+
+<style>
+  @keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+  }
+  .conv-item:hover {
+    background-color: var(--primary-50) !important;
+    border-color: var(--primary-600) !important;
+  }
+  .markdown-rendered h2,
+  .markdown-rendered h3,
+  .markdown-rendered h4 {
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+  .markdown-rendered p {
+    margin-bottom: 0.65rem;
+  }
+  .markdown-rendered ul,
+  .markdown-rendered ol {
+    margin-bottom: 0.75rem;
+  }
+  .markdown-rendered strong {
+    color: var(--text-primary);
+  }
+  .mermaid-block-wrapper svg {
+    max-width: 100%;
+    height: auto;
+  }
+</style>
+{% endblock %}

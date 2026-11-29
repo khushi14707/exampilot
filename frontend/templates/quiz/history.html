@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Attempt History – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Practice & Quiz / History{% endblock %}
+
+{% block content %}
+<div style="max-width: 1000px; margin: 0 auto;">
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Quiz Attempt History
+      </h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);">
+        Comprehensive record of all past quiz assessments, scores, and mastery progression.
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="{{ url_for('main.quiz') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        &larr; Back to Quizzes
+      </a>
+      <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        New Quiz
+      </a>
+    </div>
+  </div>
+
+  {% if attempts %}
+  <div class="card" style="padding: 0; overflow: hidden;">
+    <div class="table-responsive">
+      <table class="table" style="width: 100%; border-collapse: collapse; text-align: left;">
+        <thead>
+          <tr style="border-bottom: 1px solid var(--border-color); background: var(--bg-hover);">
+            <th style="padding: 0.85rem 1.25rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Quiz Title</th>
+            <th style="padding: 0.85rem 1rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Subject</th>
+            <th style="padding: 0.85rem 1rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Attempted At</th>
+            <th style="padding: 0.85rem 1rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Duration</th>
+            <th style="padding: 0.85rem 1rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Score</th>
+            <th style="padding: 0.85rem 1.25rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; text-align: right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for att in attempts %}
+          <tr style="border-bottom: 1px solid var(--border-light);">
+            <td style="padding: 1rem 1.25rem;">
+              <div style="font-weight: 600; font-size: 0.92rem; color: var(--text-primary);">
+                {{ att.title }}
+              </div>
+            </td>
+            <td style="padding: 1rem 1rem; font-size: 0.85rem; color: var(--text-secondary);">
+              {{ att.subject_name }}
+            </td>
+            <td style="padding: 1rem 1rem; font-size: 0.82rem; color: var(--text-muted);">
+              {{ att.attempted_at[:16] if att.attempted_at else 'Recent' }}
+            </td>
+            <td style="padding: 1rem 1rem; font-size: 0.82rem; color: var(--text-muted);">
+              {% if att.time_spent_seconds %}
+                {{ att.time_spent_seconds // 60 }}m {{ att.time_spent_seconds % 60 }}s
+              {% else %}
+                -
+              {% endif %}
+            </td>
+            <td style="padding: 1rem 1rem;">
+              <span class="badge {% if att.percentage >= 80 %}badge-success{% elif att.percentage >= 60 %}badge-info{% elif att.percentage >= 40 %}badge-warning{% else %}badge-danger{% endif %}">
+                {{ att.percentage }}%
+              </span>
+              <span style="font-size: 0.78rem; color: var(--text-muted); margin-left: 0.35rem;">
+                ({{ att.score }}/{{ att.total_possible }})
+              </span>
+            </td>
+            <td style="padding: 1rem 1.25rem; text-align: right;">
+              <a href="{{ url_for('main.quiz_attempt_review', attempt_id=att.id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+                Review &rarr;
+              </a>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state" style="padding: 3rem 1.5rem; text-align: center; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+    <div class="empty-icon" style="margin: 0 auto 1rem; width: 56px; height: 56px; background: rgba(99, 102, 241, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-600);">
+      <svg style="width: 28px; height: 28px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    </div>
+    <h3 class="empty-title" style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+      No Quiz Attempts Yet
+    </h3>
+    <p class="empty-desc" style="font-size: 0.88rem; color: var(--text-muted); max-width: 440px; margin: 0 auto 1.5rem;">
+      You haven't attempted any quizzes yet. Generate and take a quiz to record genuine performance metrics.
+    </p>
+    <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary">
+      Create Quiz Now
+    </a>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}

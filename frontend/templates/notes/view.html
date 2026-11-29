@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+
+{% block title %}{{ note.title }} – My Notes – ExamPilot{% endblock %}
+{% block breadcrumbs %}Cognitive AI / My Notes / {{ note.subject_name }} / {{ note.title }}{% endblock %}
+
+{% block extra_head %}
+<!-- Markdown, Sanitizer, and Mermaid Visualization Libraries -->
+<script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+<script>
+  if (typeof mermaid !== 'undefined') {
+    mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+  }
+</script>
+<style>
+  .note-workspace-grid {
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 1.5rem;
+  }
+  @media (max-width: 950px) {
+    .note-workspace-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .notes-body h1, .notes-body h2, .notes-body h3 {
+    color: var(--text-primary);
+    margin-top: 1.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .notes-body h2 {
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.35rem;
+  }
+  .notes-body p {
+    line-height: 1.65;
+    margin-bottom: 0.85rem;
+    color: var(--text-primary);
+  }
+  .notes-body ul, .notes-body ol {
+    padding-left: 1.5rem;
+    margin-bottom: 1rem;
+  }
+  .notes-body li {
+    margin-bottom: 0.4rem;
+    line-height: 1.55;
+  }
+  .notes-body table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.25rem 0;
+  }
+  .notes-body th, .notes-body td {
+    border: 1px solid var(--border-color);
+    padding: 0.65rem 0.85rem;
+    text-align: left;
+  }
+  .notes-body th {
+    background-color: var(--bg-hover);
+    font-weight: 600;
+  }
+  .notes-body blockquote {
+    border-left: 4px solid var(--primary-600);
+    margin: 1rem 0;
+    padding: 0.5rem 1rem;
+    background-color: var(--bg-hover);
+    color: var(--text-secondary);
+    border-radius: 0 4px 4px 0;
+  }
+  .citation-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.82rem;
+  }
+  .pyq-mini-card {
+    background: var(--bg-hover);
+    border-left: 3px solid #f59e0b;
+    padding: 0.6rem 0.75rem;
+    border-radius: 0 4px 4px 0;
+    margin-bottom: 0.5rem;
+    font-size: 0.82rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="max-width: 1300px; margin: 0 auto; padding-bottom: 3rem;">
+  
+  <!-- Top Navigation & Action Bar -->
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem;">
+    <a href="{{ url_for('main.notes') }}" style="color: var(--text-muted); font-size: 0.85rem; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem;">
+      <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+      Back to Notes Library
+    </a>
+
+    <!-- Actions -->
+    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+      <a href="{{ url_for('main.notes_export', note_id=note.id) }}" target="_blank" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+        <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        Print / PDF
+      </a>
+      <a href="{{ url_for('main.notes_edit', note_id=note.id) }}" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+        <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        Edit Note
+      </a>
+      
+      <!-- Regenerate Form -->
+      <form method="POST" action="{{ url_for('main.notes_regenerate', note_id=note.id) }}" onsubmit="return confirm('Regenerate this note? This will synthesize a new version using current curriculum materials.');" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.45rem 0.85rem;">
+          <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Regenerate (v{{ (note.version or 1) + 1 }})
+        </button>
+      </form>
+
+      <!-- Delete Form -->
+      <form method="POST" action="{{ url_for('main.notes_delete', note_id=note.id) }}" onsubmit="return confirm('Delete this study note permanently?');" style="display: inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.45rem 0.75rem; color: var(--danger-600);" title="Delete Note">
+          <svg style="width: 15px; height: 15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Workspace Grid -->
+  <div class="note-workspace-grid">
+    
+    <!-- Left Main Notes Column -->
+    <div class="card" style="padding: 2rem; border-radius: var(--radius-md);">
+      
+      <!-- Metadata Badges -->
+      <div style="display: flex; gap: 0.4rem; margin-bottom: 0.85rem; flex-wrap: wrap; align-items: center;">
+        <span class="badge" style="background: var(--primary-100); color: var(--primary-800); font-weight: 600; font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 4px;">
+          {{ note.subject_name }}
+        </span>
+        {% if note.unit_title %}
+          <span class="badge" style="background: var(--bg-hover); color: var(--text-secondary); font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 4px;">
+            Unit {{ note.unit_number }}: {{ note.unit_title }}
+          </span>
+        {% endif %}
+        <span class="badge" style="background: #e0e7ff; color: #3730a3; font-weight: 600; font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 4px;">
+          {{ note.language | upper }}
+        </span>
+        <span class="badge" style="background: var(--bg-hover); color: var(--text-muted); font-size: 0.75rem; padding: 0.25rem 0.55rem; border-radius: 4px;">
+          Version {{ note.version or 1 }}
+        </span>
+      </div>
+
+      <!-- Main Title -->
+      <h1 style="font-size: 1.85rem; font-weight: 800; color: var(--text-primary); margin: 0 0 1.25rem 0; line-height: 1.25;">
+        {{ note.title }}
+      </h1>
+
+      <!-- Visual Diagram Container if available -->
+      {% if note.diagram_code and note.diagram_code.strip() %}
+        <div style="margin: 1.5rem 0 2rem 0; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1.25rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem;">
+              <svg style="width: 16px; height: 16px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+              Conceptual Diagram & Architecture
+            </div>
+            <a href="{{ url_for('main.notes_visual', subject_id=note.subject_id, topic_id=note.topic_id) }}" style="font-size: 0.75rem; color: var(--primary-600); text-decoration: none; font-weight: 500;">
+              Open in Visual Explorer &rarr;
+            </a>
+          </div>
+          <div id="mermaidDiagramContainer" style="overflow-x: auto; text-align: center; min-height: 120px;">
+            <div class="mermaid" id="mainMermaidNode">
+{{ note.diagram_code }}
+            </div>
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Raw Markdown Content rendered via client script -->
+      <div id="notesMarkdownRender" class="notes-body">
+        <noscript>
+          <pre style="white-space: pre-wrap; font-family: inherit;">{{ note.content_markdown }}</pre>
+        </noscript>
+      </div>
+
+    </div>
+
+    <!-- Right Sidebar Column -->
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+      
+      <!-- Grounded Sources & Citations -->
+      <div class="card" style="padding: 1.25rem; border-radius: var(--radius-md);">
+        <h4 style="font-size: 0.9rem; font-weight: 700; margin: 0 0 0.85rem 0; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+          <svg style="width: 16px; height: 16px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Grounding Sources
+        </h4>
+
+        {% if note.citations and note.citations | length > 0 %}
+          <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+            {% for c in note.citations %}
+              <div class="citation-card">
+                <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.2rem;">
+                  {{ c.doc_title or 'Curriculum Textbook' }}
+                </div>
+                <div style="color: var(--text-muted); font-size: 0.75rem; display: flex; justify-content: space-between;">
+                  <span>Type: {{ c.doc_type or 'Academic Reference' }}</span>
+                  {% if c.page_num %}
+                    <span style="font-weight: 600; color: var(--primary-600);">Page {{ c.page_num }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div style="font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; font-style: italic;">
+            Grounded from standard syllabus learning objectives. Upload course textbooks to enable precise page citations.
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Related Previous Year Exam Questions (PYQs) -->
+      {% if pyqs and pyqs | length > 0 %}
+        <div class="card" style="padding: 1.25rem; border-radius: var(--radius-md);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem;">
+            <h4 style="font-size: 0.9rem; font-weight: 700; margin: 0; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+              <svg style="width: 16px; height: 16px; color: #f59e0b;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              PYQ Questions ({{ pyqs | length }})
+            </h4>
+            <a href="{{ url_for('main.pyq', subject_id=note.subject_id) }}" style="font-size: 0.75rem; color: var(--primary-600); text-decoration: none;">View All</a>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 320px; overflow-y: auto;">
+            {% for q in pyqs[:5] %}
+              <div class="pyq-mini-card">
+                <div style="font-weight: 500; color: var(--text-primary); margin-bottom: 0.25rem; line-height: 1.4;">
+                  {{ q.question_text | truncate(100) }}
+                </div>
+                <div style="display: flex; justify-content: space-between; color: var(--text-muted); font-size: 0.72rem;">
+                  <span>Year: {{ q.exam_year or 'Recent' }}</span>
+                  <span style="font-weight: 600; color: #d97706;">{{ q.marks_weightage or 5 }} Marks</span>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      {% endif %}
+
+      <!-- Note Details & Metadata -->
+      <div class="card" style="padding: 1.25rem; border-radius: var(--radius-md); font-size: 0.82rem;">
+        <h4 style="font-size: 0.85rem; font-weight: 700; margin: 0 0 0.75rem 0; color: var(--text-primary);">
+          Note Specifications
+        </h4>
+        <div style="display: flex; flex-direction: column; gap: 0.45rem; color: var(--text-secondary);">
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: var(--text-muted);">Style:</span>
+            <span style="font-weight: 500; text-transform: capitalize;">{{ note.notes_style | replace('_', ' ') }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: var(--text-muted);">Level:</span>
+            <span style="font-weight: 500; text-transform: capitalize;">{{ note.learning_level or 'Intermediate' }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: var(--text-muted);">Language:</span>
+            <span style="font-weight: 500;">{{ note.language | upper }}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: var(--text-muted);">Last Updated:</span>
+            <span>{{ (note.updated_at or note.created_at)[:10] }}</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Hidden raw markdown container to safely parse via JavaScript -->
+<div id="rawContentStorage" style="display: none;">{{ note.content_markdown | e }}</div>
+
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    // 1. Render Markdown
+    const raw = document.getElementById('rawContentStorage').textContent;
+    let html = '';
+    if (typeof marked !== 'undefined') {
+      html = marked.parse(raw);
+    } else {
+      html = '<pre>' + raw + '</pre>';
+    }
+
+    const renderContainer = document.getElementById('notesMarkdownRender');
+    if (typeof DOMPurify !== 'undefined') {
+      renderContainer.innerHTML = DOMPurify.sanitize(html);
+    } else {
+      renderContainer.textContent = html;
+    }
+
+    // 2. Transform any markdown code blocks containing mermaid into renderable mermaid divs
+    const codeBlocks = renderContainer.querySelectorAll('pre code');
+    codeBlocks.forEach((codeEl, idx) => {
+      const cls = codeEl.className || '';
+      const text = codeEl.textContent.trim();
+      const isMermaid = cls.includes('mermaid') || text.startsWith('flowchart') || text.startsWith('graph') || text.startsWith('sequenceDiagram') || text.startsWith('classDiagram') || text.startsWith('stateDiagram');
+      
+      if (isMermaid) {
+        const preEl = codeEl.closest('pre');
+        if (preEl) {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'mermaid-block-wrapper';
+          wrapper.style.margin = '1.5rem 0';
+          wrapper.style.textAlign = 'center';
+          wrapper.style.overflowX = 'auto';
+          wrapper.style.background = 'var(--bg-surface, #ffffff)';
+          wrapper.style.border = '1px solid var(--border-color, #e2e8f0)';
+          wrapper.style.borderRadius = '8px';
+          wrapper.style.padding = '1.25rem';
+          
+          const mDiv = document.createElement('div');
+          mDiv.className = 'mermaid';
+          mDiv.id = 'embed-mermaid-' + idx;
+          mDiv.textContent = text;
+          
+          wrapper.appendChild(mDiv);
+          preEl.replaceWith(wrapper);
+        }
+      }
+    });
+
+    // 3. Render all Mermaid diagrams safely with fallback
+    if (typeof mermaid !== 'undefined') {
+      const allMermaidNodes = Array.from(document.querySelectorAll('.mermaid'));
+      if (allMermaidNodes.length > 0) {
+        allMermaidNodes.forEach((node) => {
+          try {
+            mermaid.run({ nodes: [node] });
+          } catch (e) {
+            console.warn("Mermaid render error on node", node, e);
+            const parent = node.closest('.mermaid-block-wrapper') || node.parentElement;
+            if (parent) {
+              parent.innerHTML = `
+                <div style="padding: 1.25rem; border: 1px dashed var(--border-color, #e2e8f0); background: var(--bg-hover, #f8fafc); border-radius: 8px; text-align: center;">
+                  <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.35rem; display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                    <svg style="width: 18px; height: 18px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+                    <span>Conceptual Workflow Diagram</span>
+                  </div>
+                  <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0;">Interactive diagram generated. View full diagram structure in the Visual Explorer.</p>
+                </div>
+              `;
+            }
+          }
+        });
+      }
+    }
+  });
+</script>
+{% endblock %}

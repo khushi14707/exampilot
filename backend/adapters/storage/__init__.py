@@ -1,0 +1,2 @@
+from backend.adapters.storage.base import BaseStorageAdapter
+from backend.adapters.storage.local_storage_adapter import LocalStorageAdapter

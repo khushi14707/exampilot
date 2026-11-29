@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+
+{% block title %}Profile & Preferences – ExamPilot{% endblock %}
+{% block breadcrumbs %}Settings / Student Profile & Preferences{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+  <div style="margin-bottom: 1.5rem;">
+    <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+      Student Profile & Learning Preferences
+    </h2>
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+      Update your academic curriculum tier and configure your AI notes generation preferences.
+    </p>
+  </div>
+
+  <div class="card">
+    <form method="POST" action="{{ url_for('auth.profile') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div style="font-weight: 700; font-size: 0.85rem; color: var(--primary-600); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
+        1. Student Account Info
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label">Full Name</label>
+          <input type="text" class="form-control" value="{{ user.full_name }}" disabled style="opacity: 0.75;">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Email Address</label>
+          <input type="email" class="form-control" value="{{ user.email }}" disabled style="opacity: 0.75;">
+        </div>
+      </div>
+
+      <div style="font-weight: 700; font-size: 0.85rem; color: var(--primary-600); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 0.75rem;">
+        2. Academic Program & Education Level
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="education_level">Education Level</label>
+        <select id="education_level" name="education_level" class="form-select" onchange="toggleEducationFields()">
+          <option value="college" {% if user.education_level == 'college' %}selected{% endif %}>College / University (Undergraduate, Postgraduate, Diploma)</option>
+          <option value="school" {% if user.education_level == 'school' %}selected{% endif %}>School (Class 9, 10, 11, or 12)</option>
+        </select>
+      </div>
+
+      <!-- School-Specific Fields Container -->
+      <div id="schoolFieldsContainer" style="display: none; background: var(--bg-hover); padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.25rem; border: 1px solid var(--border-light);">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="school_class">Class / Grade</label>
+            <select id="school_class" name="school_class" class="form-select" onchange="toggleStreamField()">
+              <option value="9" {% if user.school_class == '9' %}selected{% endif %}>Class 9</option>
+              <option value="10" {% if user.school_class == '10' %}selected{% endif %}>Class 10</option>
+              <option value="11" {% if user.school_class == '11' %}selected{% endif %}>Class 11</option>
+              <option value="12" {% if user.school_class == '12' %}selected{% endif %}>Class 12</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="board">Board</label>
+            <select id="board" name="board" class="form-select">
+              <option value="CBSE" {% if user.board == 'CBSE' %}selected{% endif %}>CBSE</option>
+              <option value="ICSE" {% if user.board == 'ICSE' %}selected{% endif %}>ICSE / ISC</option>
+              <option value="State Board" {% if user.board == 'State Board' %}selected{% endif %}>State Board</option>
+              <option value="Other" {% if user.board == 'Other' %}selected{% endif %}>Other</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Stream Field (Only for Class 11 & 12) -->
+        <div class="form-group" id="streamFieldGroup" style="display: none;">
+          <label class="form-label" for="stream">Academic Stream (Class 11 & 12)</label>
+          <select id="stream" name="stream" class="form-select">
+            <option value="Science" {% if user.stream == 'Science' %}selected{% endif %}>Science (PCM / PCB / PCMB)</option>
+            <option value="Commerce" {% if user.stream == 'Commerce' %}selected{% endif %}>Commerce</option>
+            <option value="Arts/Humanities" {% if user.stream == 'Arts/Humanities' %}selected{% endif %}>Arts / Humanities</option>
+            <option value="Other" {% if user.stream == 'Other' %}selected{% endif %}>Other</option>
+          </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="school_name">School Name</label>
+          <input type="text" id="school_name" name="college" class="form-control" value="{{ user.college if user.education_level == 'school' else '' }}" placeholder="e.g. Delhi Public School">
+        </div>
+      </div>
+
+      <!-- College-Specific Fields Container -->
+      <div id="collegeFieldsContainer" style="background: var(--bg-hover); padding: 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.25rem; border: 1px solid var(--border-light);">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="degree_course">Degree / Course</label>
+            <select id="degree_course" name="degree_course" class="form-select">
+              <option value="B.Tech" {% if user.degree_course == 'B.Tech' %}selected{% endif %}>B.Tech / B.E.</option>
+              <option value="BCA" {% if user.degree_course == 'BCA' %}selected{% endif %}>BCA</option>
+              <option value="BBA" {% if user.degree_course == 'BBA' %}selected{% endif %}>BBA</option>
+              <option value="B.Sc" {% if user.degree_course == 'B.Sc' %}selected{% endif %}>B.Sc</option>
+              <option value="B.Com" {% if user.degree_course == 'B.Com' %}selected{% endif %}>B.Com</option>
+              <option value="BA" {% if user.degree_course == 'BA' %}selected{% endif %}>BA</option>
+              <option value="Diploma" {% if user.degree_course == 'Diploma' %}selected{% endif %}>Diploma</option>
+              <option value="Other" {% if user.degree_course == 'Other' %}selected{% endif %}>Other Degree</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="semester">Year / Semester</label>
+            <select id="semester" name="semester" class="form-select">
+              {% for i in range(1, 9) %}
+                <option value="{{ i }}" {% if user.semester == i %}selected{% endif %}>Semester {{ i }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+          <div class="form-group">
+            <label class="form-label" for="branch">Branch / Major</label>
+            <input type="text" id="branch" name="branch" class="form-control" value="{{ user.branch }}" placeholder="e.g. Computer Science / Finance">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="college_name">University / College</label>
+            <input type="text" id="college_name" name="college" class="form-control" value="{{ user.college if user.education_level == 'college' else '' }}" placeholder="e.g. DTU / Mumbai University">
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="target_exam_date">Target Exam Date</label>
+        <input type="date" id="target_exam_date" name="target_exam_date" class="form-control" value="{{ user.target_exam_date or '' }}">
+      </div>
+
+      <div style="font-weight: 700; font-size: 0.85rem; color: var(--primary-600); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 0.75rem;">
+        3. Personalized Learning Preferences
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label" for="learning_level">Current Learning Level</label>
+          <select id="learning_level" name="learning_level" class="form-select">
+            <option value="beginner" {% if user.learning_level == 'beginner' %}selected{% endif %}>Beginner (Foundations first)</option>
+            <option value="intermediate" {% if user.learning_level == 'intermediate' %}selected{% endif %}>Intermediate (Standard)</option>
+            <option value="advanced" {% if user.learning_level == 'advanced' %}selected{% endif %}>Advanced (Fast-paced)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="notes_style">Preferred Notes Style</label>
+          <select id="notes_style" name="notes_style" class="form-select">
+            <option value="short" {% if user.notes_style == 'short' %}selected{% endif %}>Short Notes (Bullet points)</option>
+            <option value="detailed" {% if user.notes_style == 'detailed' %}selected{% endif %}>Detailed (Comprehensive)</option>
+            <option value="exam_oriented" {% if user.notes_style == 'exam_oriented' %}selected{% endif %}>Exam-Oriented (High-yield)</option>
+            <option value="concept_oriented" {% if user.notes_style == 'concept_oriented' %}selected{% endif %}>Concept-Oriented (Intuitions)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label" for="explanation_format">Explanation Format</label>
+          <select id="explanation_format" name="explanation_format" class="form-select">
+            <option value="both" {% if user.explanation_format == 'both' %}selected{% endif %}>Both (Text + Diagrams)</option>
+            <option value="diagrams" {% if user.explanation_format == 'diagrams' %}selected{% endif %}>Diagrams & Mind Maps First</option>
+            <option value="text" {% if user.explanation_format == 'text' %}selected{% endif %}>Text Only</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="content_language">AI Notes Generation Language</label>
+          <select id="content_language" name="content_language" class="form-select">
+            <option value="en" {% if user.content_language == 'en' %}selected{% endif %}>English</option>
+            <option value="simple_en" {% if user.content_language == 'simple_en' %}selected{% endif %}>Simple English</option>
+            <option value="hinglish" {% if user.content_language == 'hinglish' %}selected{% endif %}>Hinglish (College & School vernacular)</option>
+            <option value="hi" {% if user.content_language == 'hi' %}selected{% endif %}>Hindi (हिंदी)</option>
+          </select>
+          <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 0.25rem;">
+            * Website interface remains fixed in English. This controls the language of generated study notes and tutor answers.
+          </div>
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group">
+          <label class="form-label" for="study_hours_per_day">Daily Study Budget (Hours)</label>
+          <input type="number" step="0.5" min="0.5" max="16.0" id="study_hours_per_day" name="study_hours_per_day" class="form-control" value="{{ user.study_hours_per_day }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="theme">UI Theme</label>
+          <select id="theme" name="theme" class="form-select">
+            <option value="light" {% if user.theme == 'light' %}selected{% endif %}>Light Mode</option>
+            <option value="dark" {% if user.theme == 'dark' %}selected{% endif %}>Dark Mode</option>
+            <option value="system" {% if user.theme == 'system' %}selected{% endif %}>System Default</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top: 1.5rem; display: flex; gap: 1rem;">
+        <button type="submit" class="btn btn-primary">Save Preferences</button>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleEducationFields() {
+    const level = document.getElementById('education_level').value;
+    const schoolContainer = document.getElementById('schoolFieldsContainer');
+    const collegeContainer = document.getElementById('collegeFieldsContainer');
+    const schoolNameInput = document.getElementById('school_name');
+    const collegeNameInput = document.getElementById('college_name');
+
+    if (level === 'school') {
+      schoolContainer.style.display = 'block';
+      collegeContainer.style.display = 'none';
+      schoolNameInput.disabled = false;
+      collegeNameInput.disabled = true;
+      toggleStreamField();
+    } else {
+      schoolContainer.style.display = 'none';
+      collegeContainer.style.display = 'block';
+      schoolNameInput.disabled = true;
+      collegeNameInput.disabled = false;
+    }
+  }
+
+  function toggleStreamField() {
+    const schoolClass = document.getElementById('school_class').value;
+    const streamGroup = document.getElementById('streamFieldGroup');
+    if (schoolClass === '11' || schoolClass === '12') {
+      streamGroup.style.display = 'block';
+    } else {
+      streamGroup.style.display = 'none';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    toggleEducationFields();
+  });
+</script>
+{% endblock %}

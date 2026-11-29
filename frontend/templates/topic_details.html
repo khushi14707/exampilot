@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ details.topic.title }} - Topic PYQ Analysis - ExamPilot{% endblock %}
+
+{% block breadcrumbs %}
+<span>ExamPilot</span> / <a href="{{ url_for('main.pyq', subject_id=details.topic.subject_id) }}" style="color: var(--text-secondary);">PYQ Analysis</a> / <span style="color: var(--text-primary); font-weight: 600;">{{ details.topic.title }}</span>
+{% endblock %}
+
+{% block content %}
+<div class="topic-details-view" style="max-width: 1100px; margin: 0 auto;">
+
+  <!-- Back Link & Header -->
+  <div style="margin-bottom: 1.25rem;">
+    <a href="{{ url_for('main.pyq', subject_id=details.topic.subject_id) }}" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.75rem;">
+      <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+      Back to PYQ Analysis
+    </a>
+
+    <div class="card" style="margin-bottom: 1.5rem;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 1rem;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.5rem;">
+            <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 6px; background-color: var(--primary-50); color: var(--primary-600);">
+              {{ details.topic.subject_name }}
+            </span>
+            <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 6px; background-color: var(--bg-hover); color: var(--text-secondary);">
+              {{ details.topic.unit_title or 'Unit ' ~ details.topic.unit_number }}
+            </span>
+            <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 9999px; background-color: {{ details.badge_bg }}; color: {{ details.badge_color }};">
+              {{ details.category_label }}
+            </span>
+          </div>
+
+          <h1 style="font-size: 1.6rem; font-weight: 800; color: var(--text-primary); margin: 0 0 0.5rem 0;">
+            {{ details.topic.title }}
+          </h1>
+
+          {% if details.topic.description %}
+            <p style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.5; margin: 0; max-width: 780px;">
+              {{ details.topic.description }}
+            </p>
+          {% else %}
+            <p style="font-size: 0.85rem; color: var(--text-muted); font-style: italic; margin: 0;">
+              No detailed syllabus notes added yet for this topic.
+            </p>
+          {% endif %}
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; align-items: center;">
+          <a href="{{ url_for('main.syllabus', subject_id=details.topic.subject_id) }}" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;">
+            View Full Syllabus
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topic Metrics Grid -->
+  <div class="kpi-grid" style="margin-bottom: 1.75rem;">
+    <div class="kpi-card">
+      <div class="kpi-icon rose">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Importance Score</h3>
+        <div class="kpi-value">{{ "%.1f"|format(details.importance.importance_score or 0.0) }}<span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">/100</span></div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon indigo">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Exam Frequency</h3>
+        <div class="kpi-value">{{ details.questions_count }} <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">(Score: {{ "%.1f"|format(details.importance.frequency_score or 0) }})</span></div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon green">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Total Marks</h3>
+        <div class="kpi-value">{{ details.total_marks }}M <span style="font-size: 0.85rem; font-weight: normal; color: var(--text-muted);">(Score: {{ "%.1f"|format(details.importance.marks_score or 0) }})</span></div>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-icon amber">
+        <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      </div>
+      <div class="kpi-info">
+        <h3>Years Appeared</h3>
+        <div class="kpi-value">
+          {% if details.importance.years_list %}
+            <span style="font-size: 1.1rem;">{{ details.importance.years_list }}</span>
+          {% else %}
+            <span style="font-size: 1rem; color: var(--text-muted);">{{ details.importance.years_appeared_count or 0 }} year(s)</span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mapped Questions List -->
+  <div class="card" style="padding: 0; overflow: hidden;">
+    <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+          Previous Year Questions Mapped to this Topic
+        </h2>
+        <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+          Direct extracted questions from your uploaded exam papers.
+        </p>
+      </div>
+      <span style="font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.65rem; border-radius: 9999px; background-color: var(--primary-50); color: var(--primary-600);">
+        {{ details.questions_count }} Question(s)
+      </span>
+    </div>
+
+    {% if not details.questions or details.questions|length == 0 %}
+      <div style="padding: 3rem 1.5rem; text-align: center;">
+        <div style="font-size: 1rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.5rem;">
+          No Questions Mapped Yet
+        </div>
+        <p style="font-size: 0.85rem; color: var(--text-muted); max-width: 420px; margin: 0 auto 1rem;">
+          No examination questions have matched this topic yet. You can manually assign questions to this topic from the PYQ Analysis Review panel.
+        </p>
+        <a href="{{ url_for('main.pyq', subject_id=details.topic.subject_id) }}" class="btn btn-secondary">
+          Go to Question Review Panel
+        </a>
+      </div>
+    {% else %}
+      <div style="display: flex; flex-direction: column;">
+        {% for q in details.questions %}
+        <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border-light); display: flex; flex-direction: column; gap: 0.75rem;">
+          <!-- Top row: tags and marks -->
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;">
+              <span style="font-weight: 700; font-size: 0.85rem; color: var(--text-primary); background-color: var(--bg-hover); padding: 0.2rem 0.6rem; border-radius: 6px;">
+                {{ q.question_number or 'Question ' ~ loop.index }}
+              </span>
+
+              {% if q.academic_year or q.pyq_year %}
+              <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 6px; background-color: var(--primary-50); color: var(--primary-600);">
+                {{ q.academic_year or q.pyq_year }}
+              </span>
+              {% endif %}
+
+              {% if q.section %}
+              <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 6px; background-color: var(--border-light); color: var(--text-secondary);">
+                Section {{ q.section }}
+              </span>
+              {% endif %}
+
+              {% if q.is_manually_mapped %}
+              <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 9999px; background-color: #ECFDF5; color: #059669;">
+                Verified by Student
+              </span>
+              {% elif q.confidence_score %}
+              <span style="font-size: 0.75rem; font-weight: 500; color: var(--text-muted);">
+                Match confidence: {{ "%.2f"|format(q.confidence_score) }}
+              </span>
+              {% endif %}
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+              <span style="font-weight: 700; font-size: 0.95rem; color: #059669; background-color: #ECFDF5; padding: 0.25rem 0.65rem; border-radius: 6px;">
+                {{ q.marks or 0 }} Marks
+              </span>
+            </div>
+          </div>
+
+          <!-- Question Body -->
+          <div style="font-size: 0.95rem; color: var(--text-primary); line-height: 1.55; white-space: pre-wrap;">{{ q.question_text }}</div>
+
+          <!-- Source metadata footer -->
+          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; padding-top: 0.5rem; border-top: 1px dashed var(--border-light); font-size: 0.8rem; color: var(--text-muted);">
+            <div>
+              Source: <strong style="color: var(--text-secondary);">{{ q.material_title or q.paper_title or 'Past Examination Paper' }}</strong>
+              {% if q.page_number %}&bull; Page {{ q.page_number }}{% endif %}
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              {% if q.material_id %}
+              <a href="{{ url_for('main.materials_download', material_id=q.material_id) }}" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.75rem;" title="Download original PDF">
+                <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Source PDF
+              </a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

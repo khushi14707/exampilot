@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Weak Topics Radar – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Weak Topics Radar{% endblock %}
+
+{% block content %}
+<div style="max-width: 1100px; margin: 0 auto; padding-bottom: 3rem;">
+
+  <!-- Page Header -->
+  <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+    <div>
+      <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+        Weak Topics Radar & Priority Review
+      </h2>
+      <p style="font-size: 0.875rem; color: var(--text-muted);">
+        Algorithmic detection of high-yield exam vulnerabilities combining syllabus PYQ importance and mastery assessments.
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.75rem;">
+      <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+        <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        Diagnostic Quiz
+      </a>
+      <a href="{{ url_for('main.planner') }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+        View Study Plan
+      </a>
+    </div>
+  </div>
+
+  <!-- Subject Filter -->
+  <div class="card" style="margin-bottom: 1.5rem; padding: 0.85rem 1.25rem;">
+    <form method="GET" action="{{ url_for('main.weak_topics') }}" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+      <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); margin: 0;">Filter by Subject:</label>
+      <div style="min-width: 240px;">
+        <select name="subject_id" class="form-select" style="font-size: 0.85rem;" onchange="this.form.submit()">
+          <option value="">All Subjects</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+              {{ s.name }}{% if s.code %} ({{ s.code }}){% endif %}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if selected_subject_id %}
+      <a href="{{ url_for('main.weak_topics') }}" class="btn btn-secondary" style="padding: 0.4rem 0.75rem; font-size: 0.8rem;">Clear Filter</a>
+      {% endif %}
+    </form>
+  </div>
+
+  <!-- Priority Weak Topics List -->
+  {% if weak_topics %}
+  <div style="margin-bottom: 2.5rem;">
+    <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+      <span style="color: var(--danger-color, #EF4444);">●</span> Identified High-Priority Weak Topics ({{ weak_topics | length }})
+    </h3>
+
+    <div style="display: flex; flex-direction: column; gap: 1rem;">
+      {% for wt in weak_topics %}
+      <div class="card" id="weak_card_{{ wt.topic_id }}" style="padding: 1.25rem 1.5rem; border-left: 4px solid {% if wt.priority_score >= 50 %}var(--danger-color, #EF4444){% elif wt.priority_score >= 25 %}var(--warning-color, #F59E0B){% else %}var(--info-color, #3B82F6){% endif %};">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+              <span style="font-size: 0.75rem; font-weight: 700; color: var(--primary-600); text-transform: uppercase;">
+                {{ wt.subject_name }}
+              </span>
+              {% if wt.unit_number %}
+              <span style="font-size: 0.75rem; color: var(--text-muted);">
+                • Unit {{ wt.unit_number }}: {{ wt.unit_title }}
+              </span>
+              {% endif %}
+            </div>
+            <h4 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0 0 0.35rem;">
+              {{ wt.topic_title }}
+            </h4>
+          </div>
+
+          <!-- Priority & Mastery Badges -->
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span class="badge {% if wt.priority_score >= 50 %}badge-danger{% elif wt.priority_score >= 25 %}badge-warning{% else %}badge-info{% endif %}" title="Priority Score = Exam Importance × (1 - Mastery / 100)">
+              Priority Score: {{ wt.priority_score }}
+            </span>
+            <span class="badge {% if wt.mastery_score < 40 %}badge-danger{% elif wt.mastery_score < 60 %}badge-warning{% else %}badge-info{% endif %}" id="badge_mastery_{{ wt.topic_id }}">
+              Mastery: {{ wt.mastery_score }}% ({{ wt.mastery_category }})
+            </span>
+          </div>
+        </div>
+
+        <!-- Algorithmic Recommendation Reason -->
+        <div style="padding: 0.65rem 0.85rem; background: var(--bg-hover); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem; border-left: 2px solid var(--border-color);">
+          <strong>Remediation Reason:</strong> {{ wt.recommendation_reason }}
+        </div>
+
+        <!-- Remediation Actions & Quick Self-Assess -->
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; border-top: 1px solid var(--border-light); padding-top: 0.85rem;">
+          <!-- Quick Action Buttons -->
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <a href="{{ url_for('main.quiz_create', subject_id=wt.subject_id, topic_id=wt.topic_id) }}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+              Practice Quiz
+            </a>
+            <a href="{{ url_for('main.notes_generate', subject_id=wt.subject_id, topic_id=wt.topic_id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+              Generate Notes
+            </a>
+            <a href="{{ url_for('main.videos', subject_id=wt.subject_id, topic_id=wt.topic_id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+              Watch Lectures
+            </a>
+            <a href="{{ url_for('main.pyq', subject_id=wt.subject_id) }}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;">
+              PYQ Practice
+            </a>
+          </div>
+
+          <!-- Self-Assessment Dropdown / Buttons -->
+          <div style="display: flex; align-items: center; gap: 0.4rem;">
+            <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">Self-Assess:</span>
+            <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="submitSelfAssessment({{ wt.topic_id }}, 'dont_know')" title="Set Mastery to 0% (Needs Improvement)">
+              Don't Know (0%)
+            </button>
+            <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="submitSelfAssessment({{ wt.topic_id }}, 'partial')" title="Set Mastery to 50% (Developing)">
+              Partially (50%)
+            </button>
+            <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="submitSelfAssessment({{ wt.topic_id }}, 'know_it')" title="Set Mastery to 100% (Strong)">
+              Mastered (100%)
+            </button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="card" style="padding: 2.5rem 1.5rem; text-align: center; margin-bottom: 2rem;">
+    <div style="margin: 0 auto 0.75rem; width: 48px; height: 48px; background: rgba(16, 185, 129, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #10B981;">
+      <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+    </div>
+    <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+      No High-Priority Weak Topics Detected
+    </h3>
+    <p style="font-size: 0.88rem; color: var(--text-muted); max-width: 500px; margin: 0 auto 1.25rem;">
+      Your evaluated topics have sufficient mastery (>60%). Complete diagnostic quizzes or self-assess unassessed topics below to identify concept gaps.
+    </p>
+    <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary" style="font-size: 0.85rem;">
+      Take Diagnostic Quiz
+    </a>
+  </div>
+  {% endif %}
+
+  <!-- Unassessed Syllabus Topics Section -->
+  <div>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+        Unassessed Syllabus Topics ({{ unassessed_topics | length }})
+      </h3>
+      <span style="font-size: 0.8rem; color: var(--text-muted);">
+        Take a quiz or self-assess to track mastery
+      </span>
+    </div>
+
+    {% if unassessed_topics %}
+    <div class="card" style="padding: 0; overflow: hidden;">
+      <div class="table-responsive">
+        <table class="table" style="width: 100%; border-collapse: collapse; text-align: left;">
+          <thead>
+            <tr style="border-bottom: 1px solid var(--border-color); background: var(--bg-hover);">
+              <th style="padding: 0.85rem 1.25rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Topic & Unit</th>
+              <th style="padding: 0.85rem 1rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Subject</th>
+              <th style="padding: 0.85rem 1rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Status</th>
+              <th style="padding: 0.85rem 1.25rem; font-size: 0.8rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; text-align: right;">Assess Understanding</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ut in unassessed_topics %}
+            <tr style="border-bottom: 1px solid var(--border-light);" id="unassessed_row_{{ ut.id }}">
+              <td style="padding: 0.85rem 1.25rem;">
+                <div style="font-weight: 600; font-size: 0.9rem; color: var(--text-primary);">
+                  {{ ut.title }}
+                </div>
+                <div style="font-size: 0.75rem; color: var(--text-muted);">
+                  Unit {{ ut.unit_number }}: {{ ut.unit_title }}
+                </div>
+              </td>
+              <td style="padding: 0.85rem 1rem; font-size: 0.82rem; color: var(--text-secondary);">
+                {{ ut.subject_name }}
+              </td>
+              <td style="padding: 0.85rem 1rem;">
+                <span class="badge" style="background: var(--bg-hover); color: var(--text-muted); border: 1px solid var(--border-color); font-size: 0.72rem;">
+                  Not Assessed
+                </span>
+              </td>
+              <td style="padding: 0.85rem 1.25rem; text-align: right;">
+                <div style="display: inline-flex; gap: 0.35rem;">
+                  <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="submitSelfAssessment({{ ut.id }}, 'dont_know')">
+                    Don't Know (0%)
+                  </button>
+                  <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="submitSelfAssessment({{ ut.id }}, 'partial')">
+                    Partially (50%)
+                  </button>
+                  <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" onclick="submitSelfAssessment({{ ut.id }}, 'know_it')">
+                    Mastered (100%)
+                  </button>
+                  <a href="{{ url_for('main.quiz_create', subject_id=ut.subject_id, topic_id=ut.id) }}" class="btn btn-primary" style="padding: 0.25rem 0.55rem; font-size: 0.75rem;" title="Generate Quiz for this Topic">
+                    Quiz &rarr;
+                  </a>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% else %}
+    <div class="card" style="padding: 1.5rem; text-align: center; color: var(--text-muted); font-size: 0.88rem;">
+      All syllabus topics have been assessed! Keep practicing quizzes to maintain mastery.
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function submitSelfAssessment(topicId, level) {
+  fetch('/api/mastery/self-assess', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': '{{ csrf_token() }}'
+    },
+    body: JSON.stringify({
+      topic_id: topicId,
+      assessment_level: level
+    })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.success) {
+      alert(`Topic mastery updated to ${data.mastery_score}% (${data.category})`);
+      window.location.reload();
+    } else {
+      alert(data.error || "Failed to update assessment");
+    }
+  })
+  .catch(err => {
+    console.error("Error submitting self assessment:", err);
+    alert("Network error updating assessment");
+  });
+}
+</script>
+{% endblock %}

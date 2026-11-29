@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ note.title }} – ExamPilot Academic Print</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js"></script>
+  <script>
+    if (typeof mermaid !== 'undefined') {
+      mermaid.initialize({ startOnLoad: false, theme: 'neutral', securityLevel: 'loose' });
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #111827;
+      background: #ffffff;
+      line-height: 1.6;
+      margin: 0;
+      padding: 2rem;
+    }
+    .print-container {
+      max-width: 850px;
+      margin: 0 auto;
+    }
+    .print-header {
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 1rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #4f46e5;
+    }
+    .meta-line {
+      font-size: 0.82rem;
+      color: #6b7280;
+    }
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: #111827;
+      margin: 0 0 0.5rem 0;
+    }
+    .notes-rendered h2 {
+      font-size: 1.25rem;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 0.25rem;
+      margin-top: 1.5rem;
+      margin-bottom: 0.5rem;
+      page-break-after: avoid;
+    }
+    .notes-rendered h3 {
+      font-size: 1.05rem;
+      margin-top: 1.25rem;
+      margin-bottom: 0.35rem;
+      page-break-after: avoid;
+    }
+    .notes-rendered table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0;
+      page-break-inside: avoid;
+    }
+    .notes-rendered th, .notes-rendered td {
+      border: 1px solid #d1d5db;
+      padding: 0.5rem;
+      text-align: left;
+      font-size: 0.85rem;
+    }
+    .notes-rendered th {
+      background-color: #f3f4f6;
+    }
+    .notes-rendered blockquote {
+      border-left: 3px solid #4f46e5;
+      padding: 0.4rem 0.8rem;
+      margin: 0.8rem 0;
+      background: #f9fafb;
+    }
+    .diagram-box {
+      border: 1px solid #e5e7eb;
+      padding: 1rem;
+      border-radius: 4px;
+      margin: 1.5rem 0;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+    .citations-box {
+      border-top: 2px solid #e5e7eb;
+      margin-top: 2rem;
+      padding-top: 1rem;
+      font-size: 0.8rem;
+      color: #4b5563;
+      page-break-inside: avoid;
+    }
+    .no-print-bar {
+      background: #f3f4f6;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0.75rem 2rem;
+      position: sticky;
+      top: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: -2rem -2rem 2rem -2rem;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.45rem 1rem;
+      border-radius: 4px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: #4f46e5;
+      color: #ffffff;
+      border: none;
+    }
+    .btn-secondary {
+      background: #ffffff;
+      color: #374151;
+      border: 1px solid #d1d5db;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        padding: 0;
+        font-size: 10.5pt;
+      }
+      .no-print-bar {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="no-print-bar no-print">
+    <div>
+      <span style="font-weight: 600;">ExamPilot Notes Print / PDF Preview</span>
+    </div>
+    <div style="display: flex; gap: 0.5rem;">
+      <button onclick="window.print()" class="btn btn-primary">
+        Print / Save PDF
+      </button>
+      <button onclick="window.close()" class="btn btn-secondary">
+        Close Window
+      </button>
+    </div>
+  </div>
+
+  <div class="print-container">
+    <div class="print-header">
+      <div>
+        <div class="brand-title">ExamPilot &bull; Academic Notes</div>
+        <div class="meta-line">
+          Subject: <strong>{{ note.subject_name }}</strong> 
+          {% if note.unit_title %} | Unit {{ note.unit_number }}: {{ note.unit_title }}{% endif %}
+        </div>
+      </div>
+      <div style="text-align: right;" class="meta-line">
+        <div>Style: {{ note.notes_style | replace('_', ' ') | title }}</div>
+        <div>Version {{ note.version or 1 }} &bull; Date: {{ (note.updated_at or note.created_at)[:10] }}</div>
+      </div>
+    </div>
+
+    <h1>{{ note.title }}</h1>
+
+    {% if note.diagram_code and note.diagram_code.strip() %}
+      <div class="diagram-box">
+        <div style="font-size: 0.75rem; text-transform: uppercase; color: #6b7280; font-weight: 700; margin-bottom: 0.5rem;">
+          Conceptual Diagram
+        </div>
+        <div class="mermaid" id="printMermaidNode">
+{{ note.diagram_code }}
+        </div>
+      </div>
+    {% endif %}
+
+    <div id="printMarkdownRender" class="notes-rendered"></div>
+
+    <div class="citations-box">
+      <strong>Grounding Sources & Page References:</strong>
+      {% if note.citations and note.citations | length > 0 %}
+        <ul style="margin: 0.35rem 0 0 0; padding-left: 1.25rem;">
+          {% for c in note.citations %}
+            <li>{{ c.doc_title or 'Textbook Reference' }}{% if c.page_num %} (Page {{ c.page_num }}){% endif %}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div style="margin-top: 0.25rem; font-style: italic;">
+          Synthesized from syllabus core learning objectives.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div id="printRawStorage" style="display: none;">{{ note.content_markdown | e }}</div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const raw = document.getElementById('printRawStorage').textContent;
+      let html = '';
+      if (typeof marked !== 'undefined') {
+        html = marked.parse(raw);
+      } else {
+        html = '<pre>' + raw + '</pre>';
+      }
+
+      if (typeof DOMPurify !== 'undefined') {
+        document.getElementById('printMarkdownRender').innerHTML = DOMPurify.sanitize(html);
+      } else {
+        document.getElementById('printMarkdownRender').textContent = html;
+      }
+
+      const renderContainer = document.getElementById('printMarkdownRender');
+      // Transform embedded mermaid code blocks
+      const codeBlocks = renderContainer.querySelectorAll('pre code');
+      codeBlocks.forEach((codeEl, idx) => {
+        const cls = codeEl.className || '';
+        const text = codeEl.textContent.trim();
+        const isMermaid = cls.includes('mermaid') || text.startsWith('flowchart') || text.startsWith('graph') || text.startsWith('sequenceDiagram');
+        if (isMermaid) {
+          const preEl = codeEl.closest('pre');
+          if (preEl) {
+            const mDiv = document.createElement('div');
+            mDiv.className = 'mermaid';
+            mDiv.id = 'print-embed-mermaid-' + idx;
+            mDiv.textContent = text;
+            preEl.replaceWith(mDiv);
+          }
+        }
+      });
+
+      if (typeof mermaid !== 'undefined') {
+        const allNodes = Array.from(document.querySelectorAll('.mermaid'));
+        allNodes.forEach((node) => {
+          try {
+            mermaid.run({ nodes: [node] });
+          } catch (e) {
+            console.warn("Mermaid print render error", e);
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard – ExamPilot{% endblock %}
+{% block breadcrumbs %}Dashboard / Student Overview{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 2rem;">
+  <h2 style="font-size: 1.6rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+    Welcome back, {{ current_user.full_name }} 👋
+  </h2>
+  <p style="color: var(--text-muted); font-size: 0.95rem;">
+    Current Academic Program: <strong>{{ current_user.academic_summary }}</strong> • Target Exam: <strong>{{ current_user.target_exam_date or 'Not scheduled yet' }}</strong>
+  </p>
+</div>
+
+<!-- Genuine KPI Metrics Grid (Zero Fabricated Numbers) -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-icon indigo">
+      <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+    </div>
+    <div class="kpi-info">
+      <h3>Enrolled Subjects</h3>
+      <div class="kpi-value">{{ metrics.total_subjects }}</div>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon green">
+      <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+    </div>
+    <div class="kpi-info">
+      <h3>Study Materials</h3>
+      <div class="kpi-value">{{ metrics.total_materials }}</div>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon amber">
+      <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    </div>
+    <div class="kpi-info">
+      <h3>Average Mastery</h3>
+      <div class="kpi-value">{{ metrics.average_mastery }}%</div>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon rose">
+      <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+    </div>
+    <div class="kpi-info">
+      <h3>Weak Topics</h3>
+      <div class="kpi-value">{{ metrics.weak_topics_count }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard-grid">
+  <!-- Left Column: Academic Activity & Analytics -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Curriculum Mastery Breakdown</h3>
+      </div>
+      <div id="radarContainer" class="dashboard-radar-container" style="position: relative; width: 100%; height: 420px; min-height: 380px;">
+        <canvas id="masteryRadarChart" style="display: block; width: 100% !important; height: 100% !important;"></canvas>
+      </div>
+    </div>
+
+    <!-- Recent Subjects List or Honest Empty State -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Enrolled Subjects</h3>
+        <a href="{{ url_for('main.subjects') }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">View All</a>
+      </div>
+      {% if metrics.recent_subjects %}
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        {% for sub in metrics.recent_subjects %}
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--bg-hover); border-radius: var(--radius-sm);">
+          <div>
+            <div style="font-weight: 600; color: var(--text-primary);">{{ sub.name }}</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted);">{{ sub.code or 'Curriculum' }} • Target: {{ sub.target_score }}%</div>
+          </div>
+          <span style="display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: {{ sub.color_code }};"></span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding: 2rem 1rem;">
+        <div class="empty-icon">
+          <svg style="width: 28px; height: 28px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </div>
+        <div class="empty-title">No Subjects Enrolled Yet</div>
+        <div class="empty-desc">Add your school or college subjects to map your syllabus and track mastery.</div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Recent Quiz Attempts (Genuine Records) -->
+    {% if metrics.recent_attempts %}
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Recent Quiz Assessments</h3>
+        <a href="{{ url_for('main.quiz_history') }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">History</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+        {% for att in metrics.recent_attempts %}
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; background: var(--bg-hover); border-radius: var(--radius-sm);">
+          <div>
+            <div style="font-weight: 600; color: var(--text-primary); font-size: 0.9rem;">{{ att.title }}</div>
+            <div style="font-size: 0.78rem; color: var(--text-muted);">{{ att.attempted_at[:16] if att.attempted_at else 'Recent' }}</div>
+          </div>
+          <div style="text-align: right;">
+            <span class="badge {% if att.percentage >= 80 %}badge-success{% elif att.percentage >= 60 %}badge-info{% elif att.percentage >= 40 %}badge-warning{% else %}badge-danger{% endif %}">
+              {{ att.percentage }}%
+            </span>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 2px;">{{ att.score }}/{{ att.total_possible }} pts</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Right Column: Learning Preferences & Quick Actions -->
+  <div>
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Personalized Preferences</h3>
+        <a href="{{ url_for('auth.profile') }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;">Edit</a>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.85rem; font-size: 0.88rem;">
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+          <span style="color: var(--text-muted);">Program Tier</span>
+          <strong style="text-transform: capitalize; color: var(--text-primary);">{{ current_user.education_level }}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+          <span style="color: var(--text-muted);">Learning Level</span>
+          <strong style="text-transform: capitalize; color: var(--text-primary);">{{ current_user.learning_level }}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+          <span style="color: var(--text-muted);">Notes Style</span>
+          <strong style="text-transform: capitalize; color: var(--text-primary);">{{ current_user.notes_style.replace('_', ' ') }}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+          <span style="color: var(--text-muted);">AI Notes Language</span>
+          <strong style="text-transform: capitalize; color: var(--text-primary);">
+            {% if current_user.content_language == 'hinglish' %}Hinglish
+            {% elif current_user.content_language == 'hi' %}Hindi (हिंदी)
+            {% elif current_user.content_language == 'simple_en' %}Simple English
+            {% else %}English
+            {% endif %}
+          </strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border-light); padding-bottom: 0.5rem;">
+          <span style="color: var(--text-muted);">Website UI Language</span>
+          <strong style="color: var(--primary-600);">English (Fixed)</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span style="color: var(--text-muted);">Daily Target</span>
+          <strong style="color: var(--text-primary);">{{ current_user.study_hours_per_day }} hrs/day</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Shortcuts -->
+    <div class="card">
+      <div class="card-header">
+        <h3 class="card-title">Quick Actions</h3>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+        <a href="{{ url_for('main.quiz_create') }}" class="btn btn-primary" style="justify-content: flex-start;">
+          <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+          Create New Smart Quiz
+        </a>
+        <a href="{{ url_for('main.weak_topics') }}" class="btn btn-secondary" style="justify-content: flex-start;">
+          <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          Review Weak Topics
+        </a>
+        <a href="{{ url_for('main.planner') }}" class="btn btn-secondary" style="justify-content: flex-start;">
+          <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          Adaptive Study Planner
+        </a>
+        <a href="{{ url_for('main.analytics') }}" class="btn btn-secondary" style="justify-content: flex-start;">
+          <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          Progress & Mastery Analytics
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  window.DASHBOARD_INITIAL_RADAR_DATA = {{ metrics.radar_data | tojson | safe }};
+</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}?v=3.2"></script>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Create Study Plan – ExamPilot{% endblock %}
+{% block breadcrumbs %}Assessment & Plan / Study Planner / Create Plan{% endblock %}
+
+{% block content %}
+<div style="max-width: 800px; margin: 0 auto;">
+
+  <div style="margin-bottom: 1.5rem;">
+    <h2 style="font-size: 1.5rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+      Create Personalised Study Plan
+    </h2>
+    <p style="font-size: 0.875rem; color: var(--text-muted);">
+      Generate an adaptive revision timetable that prioritizes high-yield weak topics within your daily time constraints.
+    </p>
+  </div>
+
+  <div class="card" style="padding: 1.75rem;">
+    <form method="POST" action="{{ url_for('main.planner_create') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <!-- Plan Title -->
+      <div style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+          Plan Title
+        </label>
+        <input type="text" name="title" class="form-control" value="Target Exam Preparation Sprint" required placeholder="e.g. Final Semester Preparation Sprint">
+      </div>
+
+      <!-- Scope: All subjects or specific subject -->
+      <div style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+          Target Curriculum / Subject
+        </label>
+        <select name="subject_id" class="form-select">
+          <option value="all">All Enrolled Subjects (Comprehensive Multidisciplinary Plan)</option>
+          {% for s in subjects %}
+            <option value="{{ s.id }}">{{ s.name }}{% if s.code %} ({{ s.code }}){% endif %}</option>
+          {% endfor %}
+        </select>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
+          Selecting 'All Subjects' balances tasks across your entire curriculum.
+        </div>
+      </div>
+
+      <!-- Target Exam Date & Daily Hours -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Target Exam Date <span style="color: var(--danger-color);">*</span>
+          </label>
+          <input type="date" name="exam_date" id="examDateInput" class="form-control" required>
+        </div>
+        <div>
+          <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+            Daily Study Target (Hours / Day)
+          </label>
+          <select name="daily_hours" class="form-select">
+            <option value="1.0">1.0 Hour / Day (Light Revision)</option>
+            <option value="1.5">1.5 Hours / Day</option>
+            <option value="2.0" selected>2.0 Hours / Day (Recommended)</option>
+            <option value="3.0">3.0 Hours / Day (Intensive)</option>
+            <option value="4.0">4.0 Hours / Day (Exam Crunch)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Plan Strategy (Phase 6 Spaced Repetition / Exam Crunch / Balanced) -->
+      <div style="margin-bottom: 1.25rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.35rem;">
+          Algorithmic Revision Strategy
+        </label>
+        <select name="plan_strategy" class="form-select">
+          <option value="spaced_repetition" selected>Spaced Repetition (1d, 3d, 7d, 14d Mastery Engine - Recommended)</option>
+          <option value="balanced">Standard Balanced Sprint (Even Topic Distribution)</option>
+          <option value="exam_crunch">High-Yield Exam Crunch (Weak Topics & PYQs First)</option>
+        </select>
+        <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.25rem;">
+          Spaced Repetition schedules scientific review intervals to maximize long-term retention before your exam.
+        </div>
+      </div>
+
+      <!-- Available Study Days -->
+      <div style="margin-bottom: 1.75rem;">
+        <label class="form-label" style="font-weight: 600; font-size: 0.88rem; color: var(--text-primary); display: block; margin-bottom: 0.5rem;">
+          Available Study Days
+        </label>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 0.5rem;">
+          {% for day in ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] %}
+          <label style="display: flex; align-items: center; gap: 0.4rem; padding: 0.5rem 0.65rem; background: var(--bg-hover); border: 1px solid var(--border-light); border-radius: var(--radius-sm); font-size: 0.85rem; cursor: pointer;">
+            <input type="checkbox" name="study_days" value="{{ day }}" checked style="accent-color: var(--primary-600);">
+            <span>{{ day[:3] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Algorithmic Scheduling Info Note -->
+      <div style="padding: 0.85rem 1rem; background: rgba(99, 102, 241, 0.07); border-left: 3px solid var(--primary-600); border-radius: var(--radius-sm); font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 1.5rem; line-height: 1.45;">
+        <strong>How ExamPilot builds your timetable:</strong> Tasks are prioritized based on syllabus topic importance and your mastery radar scores. Concepts you find difficult are scheduled earlier with structured learning, video lectures, practice quizzes, and PYQ drills without exceeding your daily time budget.
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-light); padding-top: 1.25rem;">
+        <a href="{{ url_for('main.planner') }}" class="btn btn-secondary">
+          Cancel
+        </a>
+        <button type="submit" class="btn btn-primary" style="padding: 0.55rem 1.5rem; font-weight: 600;">
+          Generate Study Plan &rarr;
+        </button>
+      </div>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Set min date to tomorrow
+document.addEventListener('DOMContentLoaded', () => {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const yyyy = tomorrow.getFullYear();
+  const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+  const dd = String(tomorrow.getDate()).padStart(2, '0');
+  const minDate = `${yyyy}-${mm}-${dd}`;
+  const input = document.getElementById('examDateInput');
+  if (input) {
+    input.min = minDate;
+    // Default to 14 days from now
+    const defaultDate = new Date();
+    defaultDate.setDate(defaultDate.getDate() + 14);
+    const dyyyy = defaultDate.getFullYear();
+    const dmm = String(defaultDate.getMonth() + 1).padStart(2, '0');
+    const ddd = String(defaultDate.getDate()).padStart(2, '0');
+    input.value = `${dyyyy}-${dmm}-${ddd}`;
+  }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,822 @@
+{% extends 'base.html' %}
+
+{% block title %}Syllabus - ExamPilot{% endblock %}
+
+{% block breadcrumbs %}
+<span>ExamPilot</span> / <span style="color: var(--text-primary); font-weight: 600;">Syllabus</span>
+{% endblock %}
+
+{% block content %}
+<div class="syllabus-view" style="max-width: 1200px; margin: 0 auto;">
+
+  <!-- Page Header -->
+  <div class="card" style="margin-bottom: 1.5rem;">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+      <div>
+        <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+          Syllabus & Curriculum
+        </h2>
+        <p style="font-size: 0.875rem; color: var(--text-muted); margin: 0;">
+          Hierarchical curriculum decomposition extracted directly from your official semester syllabus booklet.
+        </p>
+      </div>
+
+      <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+        <button type="button" onclick="openGeneralSyllabusModal()" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600;" title="Upload full semester booklet containing multiple subjects">
+          <svg style="width: 15px; height: 15px; margin-right: 0.4rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload Semester Syllabus
+        </button>
+        {% if all_booklets and all_booklets|length > 0 %}
+          <button type="button" onclick="openBookletHistoryModal()" class="btn btn-secondary" style="padding: 0.5rem 0.85rem; font-size: 0.85rem; font-weight: 600;" title="View all previously uploaded syllabus booklets">
+            <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            Previous Syllabi ({{ all_booklets|length }})
+          </button>
+        {% endif %}
+        {% if subjects and subjects|length > 0 %}
+          <a href="{{ url_for('main.subjects') }}" class="btn btn-secondary" style="padding: 0.5rem 0.85rem; font-size: 0.85rem;">
+            Manage Subjects ({{ subjects|length }})
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 1: Uploaded Semester Syllabus Booklet (Subject-by-Subject & Unit-by-Unit) -->
+  {% if curriculum_booklet and curriculum_booklet.subjects and curriculum_booklet.subjects|length > 0 %}
+    <div class="card" style="margin-bottom: 1.5rem; background: linear-gradient(135deg, rgba(79, 70, 229, 0.05), rgba(124, 58, 237, 0.05)); border: 1px solid var(--primary-200);">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+            <span style="background-color: var(--primary-600); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 0.2rem 0.65rem; border-radius: 9999px;">
+              Semester Syllabus Booklet
+            </span>
+            {% if curriculum_booklet.uploaded_at %}
+            <span style="font-size: 0.8rem; color: var(--text-muted);">
+              Uploaded {{ curriculum_booklet.uploaded_at }}
+            </span>
+            {% endif %}
+          </div>
+          <h2 style="font-size: 1.3rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+            {{ curriculum_booklet.title or 'Official Semester Curriculum' }}
+          </h2>
+          <p style="font-size: 0.85rem; color: var(--text-secondary); margin: 0.25rem 0 0 0;">
+            Detected {{ curriculum_booklet.subjects|length }} subjects. Review the curriculum below and click <strong>"Add to My Subjects"</strong> on each course you want to enroll.
+          </p>
+
+          <!-- History Switcher Dropdown (when multiple booklets uploaded) -->
+          {% if all_booklets and all_booklets|length > 1 %}
+          <div style="display: flex; align-items: center; gap: 0.5rem; margin-top: 0.65rem;">
+            <label for="bookletSwitcher" style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap;">
+              Switch Booklet:
+            </label>
+            <select id="bookletSwitcher" class="form-control" style="font-size: 0.8rem; padding: 0.25rem 0.6rem; width: auto; max-width: 340px; font-weight: 600;" onchange="if(this.value){ location.href='{{ url_for('main.syllabus') }}?booklet_id=' + this.value + '&booklet=1'; }">
+              {% for b in all_booklets %}
+                <option value="{{ b.id }}" {% if curriculum_booklet and curriculum_booklet.id == b.id %}selected{% endif %}>
+                  {{ b.title or b.filename }} ({{ b.uploaded_at or 'Uploaded' }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+        </div>
+
+        <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+          {% set unenrolled_count = curriculum_booklet.subjects | rejectattr('is_enrolled') | list | length %}
+          {% if unenrolled_count > 0 %}
+            <form method="POST" action="{{ url_for('main.syllabus_enroll_all') }}" style="margin: 0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-primary" style="font-weight: 600; padding: 0.5rem 1rem;">
+                <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                Enroll All {{ unenrolled_count }} Subjects
+              </button>
+            </form>
+          {% else %}
+            <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; color: #059669; background-color: #ECFDF5; padding: 0.45rem 0.85rem; border-radius: 6px; border: 1px solid #A7F3D0;">
+              <svg style="width: 16px; height: 16px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+              All {{ curriculum_booklet.subjects|length }} Subjects Enrolled
+            </span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Subject Cards from Uploaded Booklet -->
+    <div style="margin-bottom: 2rem; display: flex; flex-direction: column; gap: 1.5rem;">
+      {% for b_subj in curriculum_booklet.subjects %}
+      {% set s_idx = loop.index %}
+      <div class="card" id="subject-card-{{ s_idx }}" style="padding: 0; overflow: hidden; border: 1px solid var(--border-light); box-shadow: var(--shadow-sm);">
+        <!-- Subject Card Header -->
+        <div style="padding: 1.25rem 1.5rem; background-color: var(--bg-hover); border-bottom: 1px solid var(--border-light); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem;">
+              {% if b_subj.code %}
+              <span style="font-weight: 700; font-size: 0.8rem; padding: 0.2rem 0.55rem; border-radius: 4px; background-color: var(--primary-100); color: var(--primary-700);">
+                {{ b_subj.code }}
+              </span>
+              {% endif %}
+              {% if b_subj.category %}
+              <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">
+                {{ b_subj.category }}
+              </span>
+              {% endif %}
+            </div>
+            <h3 style="font-size: 1.2rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+              {{ b_subj.name }}
+            </h3>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;">
+              {{ b_subj.units|length }} Units &bull; {{ b_subj.units | map(attribute='topics') | map('length') | sum }} Topics
+            </div>
+          </div>
+
+          <!-- Enrollment Action & Shortcuts -->
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <!-- Copy Full Subject Syllabus -->
+            <button type="button" class="btn btn-secondary copy-btn" onclick="copySubjectSyllabus('{{ s_idx }}', this)" style="font-size: 0.8rem; padding: 0.4rem 0.75rem;" title="Copy complete syllabus of {{ b_subj.name }} to clipboard">
+              <svg style="width: 14px; height: 14px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <span>Copy Syllabus</span>
+            </button>
+            <div id="raw-subject-syllabus-{{ s_idx }}" style="display:none;">Course: {{ b_subj.name }}{% if b_subj.code %} ({{ b_subj.code }}){% endif %}
+
+{% for u in b_subj.units %}Unit {{ u.unit_number }}: {{ u.title }}
+{% for t in u.topics %}- {{ t.title }}{% if t.description %} ({{ t.description }}){% endif %}
+{% endfor %}
+{% endfor %}</div>
+
+            {% if b_subj.is_enrolled %}
+              <span style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; color: #059669; background-color: #ECFDF5; padding: 0.4rem 0.75rem; border-radius: 6px; border: 1px solid #A7F3D0;">
+                <svg style="width: 15px; height: 15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                In My Subjects
+              </span>
+              <a href="{{ url_for('main.syllabus', subject_id=b_subj.enrolled_id) }}" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.4rem 0.75rem;" title="View and edit topics in active manager">
+                Topic Manager
+              </a>
+              <a href="{{ url_for('main.notes_generate', subject_id=b_subj.enrolled_id) }}" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.4rem 0.75rem;" title="Synthesize AI study notes for this subject">
+                Study Notes
+              </a>
+              <a href="{{ url_for('main.quiz_create', subject_id=b_subj.enrolled_id) }}" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.4rem 0.75rem; background-color: #059669; border-color: #059669;" title="Generate practice quiz">
+                Quiz
+              </a>
+            {% else %}
+              <form method="POST" action="{{ url_for('main.syllabus_enroll_subject') }}" style="margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="subject_name" value="{{ b_subj.name }}">
+                <input type="hidden" name="code" value="{{ b_subj.code }}">
+                <button type="submit" class="btn btn-primary" style="font-size: 0.85rem; font-weight: 600; padding: 0.45rem 1rem; box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);">
+                  <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                  Add to My Subjects
+                </button>
+              </form>
+            {% endif %}
+          </div>
+        </div>
+
+        <!-- Subject Units Accordion / Decomposed Units -->
+        <div style="padding: 1.25rem 1.5rem; display: flex; flex-direction: column; gap: 0.85rem;">
+          {% for u in b_subj.units %}
+          <div style="border: 1px solid var(--border-light); border-radius: 8px; padding: 0.85rem 1.15rem; background-color: var(--bg-card);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span style="font-size: 0.75rem; font-weight: 700; color: #fff; background-color: var(--primary-600); width: 24px; height: 24px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center;">
+                  {{ u.unit_number }}
+                </span>
+                <strong style="font-size: 0.95rem; color: var(--text-primary);">{{ u.title }}</strong>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <!-- Copy Unit Syllabus Button -->
+                <button type="button" class="btn btn-ghost copy-unit-btn" onclick="copyUnitSyllabus('{{ s_idx }}-{{ loop.index }}', this)" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid var(--border-light); border-radius: 4px; color: var(--text-secondary);" title="Copy this unit's topics to clipboard">
+                  <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                  <span>Copy Unit</span>
+                </button>
+                <div id="raw-unit-syllabus-{{ s_idx }}-{{ loop.index }}" style="display:none;">{{ b_subj.name }} - Unit {{ u.unit_number }}: {{ u.title }}
+{% for t in u.topics %}- {{ t.title }}{% if t.description %} ({{ t.description }}){% endif %}
+{% endfor %}</div>
+                {% if u.weightage_percent %}
+                <span style="font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 4px; background-color: var(--primary-50); color: var(--primary-600);">
+                  {{ u.weightage_percent }}%
+                </span>
+                {% endif %}
+                <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">
+                  {{ u.topics|length }} topics
+                </span>
+              </div>
+            </div>
+
+            <!-- Topic Chips -->
+            <div style="display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.4rem;">
+              {% for t in u.topics %}
+              <div style="font-size: 0.8rem; background-color: var(--bg-hover); border: 1px solid var(--border-light); border-radius: 6px; padding: 0.35rem 0.65rem; color: var(--text-primary); line-height: 1.35;">
+                <span style="font-weight: 600;">{{ t.title }}</span>
+                {% if t.description %}
+                <span style="color: var(--text-muted); font-size: 0.75rem;"> - {{ t.description }}</span>
+                {% endif %}
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- SECTION 2: Active Enrolled Subject Syllabus Manager (When user has enrolled subjects) -->
+  {% if subjects and subjects|length > 0 %}
+    <div class="card" style="margin-bottom: 1.5rem;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div>
+          <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">
+            Enrolled Subject Topic Manager
+          </h3>
+          <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
+            Select an enrolled subject to view, edit, or launch notes and practice quizzes.
+          </p>
+        </div>
+
+        <!-- Subject Switcher Dropdown -->
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <label for="syllabusSubjectSelect" style="font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); white-space: nowrap;">
+            Active Subject:
+          </label>
+          <select id="syllabusSubjectSelect" class="form-control" style="width: auto; min-width: 240px; font-weight: 600;"
+                  onchange="if(this.value){ location.href='{{ url_for('main.syllabus') }}?subject_id=' + this.value; }">
+            {% for s in subjects %}
+              <option value="{{ s.id }}" {% if selected_subject_id == s.id %}selected{% endif %}>
+                {{ s.name }} {% if s.code %}({{ s.code }}){% endif %}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- Syllabus Document Status Banner for Selected Subject -->
+      {% if selected_subject %}
+      <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border-light); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem;">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <div style="width: 36px; height: 36px; border-radius: 8px; background-color: var(--primary-50); color: var(--primary-600); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg style="width: 20px; height: 20px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <div>
+            {% if syllabus_materials and syllabus_materials|length > 0 %}
+              {% set latest_syl = syllabus_materials[0] %}
+              <div style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">
+                Attached Syllabus: <span style="font-weight: 500;">{{ latest_syl.title }}</span>
+              </div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">
+                Uploaded {{ latest_syl.created_at[:10] }} &bull; {{ latest_syl.page_count }} pages
+              </div>
+            {% else %}
+              <div style="font-size: 0.875rem; font-weight: 600; color: var(--text-primary);">
+                Current Curriculum: {{ selected_subject.name }}
+              </div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">
+                Active syllabus units are loaded and ready for AI synthesis.
+              </div>
+            {% endif %}
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+          {% if syllabus_materials and syllabus_materials|length > 0 %}
+            <form method="POST" action="{{ url_for('main.syllabus_extract', material_id=syllabus_materials[0].id) }}" style="margin: 0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-secondary" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;" title="Re-extract units and topics from this syllabus PDF">
+                <svg style="width: 15px; height: 15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                Re-extract
+              </button>
+            </form>
+          {% endif %}
+          <button type="button" onclick="openSyllabusUploadModal()" class="btn btn-primary" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;" title="Upload syllabus specifically for {{ selected_subject.name }}">
+            <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            Upload for {{ selected_subject.name }}
+          </button>
+          <!-- Copy Full Subject Syllabus for Enrolled Course -->
+          <button type="button" class="btn btn-secondary copy-btn" onclick="copySubjectSyllabus('enrolled-{{ selected_subject.id }}', this)" style="padding: 0.45rem 0.85rem; font-size: 0.85rem;" title="Copy complete syllabus of {{ selected_subject.name }} to clipboard">
+            <svg style="width: 14px; height: 14px; margin-right: 0.3rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Copy Syllabus</span>
+          </button>
+          <div id="raw-subject-syllabus-enrolled-{{ selected_subject.id }}" style="display:none;">Course: {{ selected_subject.name }}{% if selected_subject.code %} ({{ selected_subject.code }}){% endif %}
+
+{% for unit in syllabus_tree %}Unit {{ unit.unit_number }}: {{ unit.title }}
+{% for t in unit.topics %}- {{ t.title }}{% if t.description %} ({{ t.description }}){% endif %}
+{% endfor %}
+{% endfor %}</div>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if syllabus_tree and syllabus_tree|length > 0 %}
+      <!-- Summary Cards -->
+      {% set ns = namespace(total_topics=0, total_hours=0) %}
+      {% for u in syllabus_tree %}
+        {% set ns.total_topics = ns.total_topics + (u.topics|length) %}
+        {% for t in u.topics %}
+          {% set ns.total_hours = ns.total_hours + (t.estimated_hours or 2.0) %}
+        {% endfor %}
+      {% endfor %}
+
+      <div class="kpi-grid" style="margin-bottom: 1.5rem;">
+        <div class="kpi-card">
+          <div class="kpi-icon indigo">
+            <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+          </div>
+          <div class="kpi-info">
+            <h3>Syllabus Units</h3>
+            <div class="kpi-value">{{ syllabus_tree|length }}</div>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon green">
+            <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>
+          </div>
+          <div class="kpi-info">
+            <h3>Total Topics</h3>
+            <div class="kpi-value">{{ ns.total_topics }}</div>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-icon amber">
+            <svg style="width: 24px; height: 24px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          </div>
+          <div class="kpi-info">
+            <h3>Estimated Study Hours</h3>
+            <div class="kpi-value">{{ "%.1f"|format(ns.total_hours) }} hrs</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Units Accordion / Topic Table -->
+      <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        {% for unit in syllabus_tree %}
+        <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 0;">
+          <!-- Unit Header -->
+          <div style="padding: 1.15rem 1.5rem; background-color: var(--bg-hover); border-bottom: 1px solid var(--border-light); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+              <span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; background-color: var(--primary-600); color: #fff; font-weight: 700; font-size: 0.85rem;">
+                {{ unit.unit_number }}
+              </span>
+              <div>
+                <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+                  {{ unit.title }}
+                </h3>
+                {% if unit.description %}
+                <p style="font-size: 0.8rem; color: var(--text-muted); margin: 0.15rem 0 0 0;">
+                  {{ unit.description }}
+                </p>
+                {% endif %}
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <!-- Copy Enrolled Unit Syllabus -->
+              <button type="button" class="btn btn-ghost copy-unit-btn" onclick="copyUnitSyllabus('enrolled-unit-{{ unit.id }}', this)" style="font-size: 0.72rem; padding: 0.2rem 0.55rem; display: inline-flex; align-items: center; gap: 0.25rem; border: 1px solid var(--border-light); border-radius: 4px; color: var(--text-secondary);" title="Copy this unit's topics to clipboard">
+                <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                <span>Copy Unit</span>
+              </button>
+              <div id="raw-unit-syllabus-enrolled-unit-{{ unit.id }}" style="display:none;">{{ selected_subject.name }} - Unit {{ unit.unit_number }}: {{ unit.title }}
+{% for t in unit.topics %}- {{ t.title }}{% if t.description %} ({{ t.description }}){% endif %}
+{% endfor %}</div>
+              {% if unit.weightage_percent and unit.weightage_percent > 0 %}
+              <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 6px; background-color: var(--primary-50); color: var(--primary-600);">
+                Weightage: {{ unit.weightage_percent }}%
+              </span>
+              {% endif %}
+              <span style="font-size: 0.75rem; font-weight: 600; padding: 0.2rem 0.55rem; border-radius: 6px; background-color: var(--border-light); color: var(--text-secondary);">
+                {{ unit.topics|length }} topics
+              </span>
+              <a href="{{ url_for('main.notes_generate', subject_id=selected_subject_id, unit_id=unit.id, scope='unit') }}" class="btn btn-secondary" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;" title="Synthesize comprehensive study notes for this entire unit">
+                <svg style="width: 13px; height: 13px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Unit Notes
+              </a>
+            </div>
+          </div>
+
+          <!-- Topics Table -->
+          <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--border-light); background-color: var(--bg-card); color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em;">
+                  <th style="padding: 0.75rem 1.25rem; width: 45px;">#</th>
+                  <th style="padding: 0.75rem 1rem;">Topic Title & Description</th>
+                  <th style="padding: 0.75rem 1rem; width: 110px;">Est. Time</th>
+                  <th style="padding: 0.75rem 1rem; width: 110px;">Difficulty</th>
+                  <th style="padding: 0.75rem 1.25rem; text-align: right; width: 280px;">Study Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for topic in unit.topics %}
+                <tr style="border-bottom: 1px solid var(--border-light);">
+                  <td style="padding: 0.85rem 1.25rem; color: var(--text-muted); font-size: 0.8rem; font-weight: 500;">
+                    {{ loop.index }}
+                  </td>
+                  <td style="padding: 0.85rem 1rem;">
+                    <div style="font-weight: 600; color: var(--text-primary); margin-bottom: 0.15rem;">
+                      {{ topic.title }}
+                    </div>
+                    {% if topic.description %}
+                    <div style="font-size: 0.78rem; color: var(--text-muted); line-height: 1.4;">
+                      {{ topic.description }}
+                    </div>
+                    {% endif %}
+                  </td>
+                  <td style="padding: 0.85rem 1rem; color: var(--text-secondary); font-size: 0.82rem;">
+                    {{ topic.estimated_hours or 2.0 }} hrs
+                  </td>
+                  <td style="padding: 0.85rem 1rem;">
+                    {% set diff = topic.difficulty_level|lower %}
+                    {% if diff == 'hard' %}
+                      <span style="font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 9999px; background-color: #FEF2F2; color: #DC2626;">Hard</span>
+                    {% elif diff == 'medium' %}
+                      <span style="font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 9999px; background-color: #FFFBEB; color: #D97706;">Medium</span>
+                    {% else %}
+                      <span style="font-size: 0.75rem; font-weight: 600; padding: 0.15rem 0.5rem; border-radius: 9999px; background-color: #ECFDF5; color: #059669;">Easy</span>
+                    {% endif %}
+                  </td>
+                  <td style="padding: 0.85rem 1.25rem; text-align: right;">
+                    <div style="display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; justify-content: flex-end;">
+                      <a href="{{ url_for('main.notes_generate', subject_id=selected_subject_id, unit_id=unit.id, topic_id=topic.id, scope='topic') }}" class="btn btn-primary" style="padding: 0.25rem 0.55rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 0.25rem;" title="Generate AI Study Notes for this topic">
+                        <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                        Notes
+                      </a>
+                      <a href="{{ url_for('main.quiz_create', subject_id=selected_subject_id, topic_id=topic.id) }}" class="btn btn-primary" style="padding: 0.25rem 0.55rem; font-size: 0.75rem; background-color: #059669; border-color: #059669; display: inline-flex; align-items: center; gap: 0.25rem;" title="Generate Practice Quiz for this topic">
+                        <svg style="width: 12px; height: 12px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                        Quiz
+                      </a>
+                      <a href="{{ url_for('main.pyq_topic_details', topic_id=topic.id) }}" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="View PYQ questions and exam importance">
+                        PYQ
+                      </a>
+                      <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;"
+                              onclick="openTopicEditModal('{{ topic.id }}', '{{ topic.title|escape }}', '{{ (topic.description or '')|escape }}', '{{ topic.difficulty_level or 'medium' }}', '{{ topic.estimated_hours or 2.0 }}')">
+                        Edit
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <!-- Empty State: No Syllabus extracted for this subject -->
+      <div class="empty-state card" style="padding: 2.5rem 1.5rem; text-align: center; margin-top: 1rem;">
+        <div class="empty-icon" style="margin: 0 auto 1rem; width: 56px; height: 56px; border-radius: 12px; background-color: var(--primary-50); color: var(--primary-600); display: flex; align-items: center; justify-content: center;">
+          <svg style="width: 28px; height: 28px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+        </div>
+        <div class="empty-title" style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">
+          No Syllabus Units Extracted Yet
+        </div>
+        <div class="empty-desc" style="font-size: 0.85rem; color: var(--text-muted); max-width: 480px; margin: 0 auto 1.25rem;">
+          Upload your syllabus PDF or photo for {{ selected_subject.name if selected_subject else 'this subject' }} to automatically extract units and topics.
+        </div>
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+          <button type="button" onclick="openSyllabusUploadModal()" class="btn btn-primary" style="font-size: 0.85rem;">
+            <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            Upload Syllabus (PDF or Image)
+          </button>
+          <a href="{{ url_for('main.materials', subject_id=selected_subject_id) }}" class="btn btn-secondary" style="font-size: 0.85rem;">
+            Open Study Materials
+          </a>
+        </div>
+      </div>
+    {% endif %}
+
+  {% elif not curriculum_booklet or not curriculum_booklet.subjects or curriculum_booklet.subjects|length == 0 %}
+    <!-- Empty State: Neither Booklet nor Subjects -->
+    <div class="empty-state card" style="padding: 3rem 2rem; text-align: center;">
+      <div class="empty-icon" style="margin: 0 auto 1.25rem; width: 64px; height: 64px; border-radius: 16px; background-color: var(--primary-50); color: var(--primary-600); display: flex; align-items: center; justify-content: center;">
+        <svg style="width: 32px; height: 32px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      </div>
+      <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.5rem;">
+        No Subjects or Syllabus Uploaded Yet
+      </h3>
+      <p style="font-size: 0.9rem; color: var(--text-muted); max-width: 520px; margin: 0 auto 1.5rem; line-height: 1.5;">
+        Upload your semester syllabus booklet (PDF or image). ExamPilot will analyze all semester subjects, structure all units and topics, and let you add them directly to your account.
+      </p>
+      <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+        <button type="button" onclick="openGeneralSyllabusModal()" class="btn btn-primary" style="padding: 0.55rem 1.2rem; font-weight: 600;">
+          <svg style="width: 16px; height: 16px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload Semester Syllabus Booklet
+        </button>
+        <a href="{{ url_for('main.subjects') }}" class="btn btn-secondary" style="padding: 0.55rem 1.2rem;">
+          Add Subject Manually
+        </a>
+      </div>
+    </div>
+  {% endif %}
+
+</div>
+
+<!-- Topic Edit Modal -->
+<div id="topicEditModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 2000; align-items: center; justify-content: center;">
+  <div style="background: var(--bg-card); border-radius: var(--radius-lg); width: 90%; max-width: 520px; padding: 1.5rem; border: 1px solid var(--border-light); box-shadow: var(--shadow-lg);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-primary); margin: 0;">Edit Syllabus Topic</h3>
+      <button type="button" onclick="closeTopicEditModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <form id="topicEditForm" method="POST" action="">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Topic Title</label>
+        <input type="text" name="title" id="editModalTopicTitle" class="form-control" required style="width: 100%;">
+      </div>
+
+      <div style="margin-bottom: 1rem;">
+        <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Description / Subtopics</label>
+        <textarea name="description" id="editModalTopicDesc" class="form-control" rows="3" style="width: 100%;"></textarea>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Difficulty Level</label>
+          <select name="difficulty_level" id="editModalTopicDiff" class="form-control" style="width: 100%;">
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; color: var(--text-secondary);">Estimated Hours</label>
+          <input type="number" step="0.5" name="estimated_hours" id="editModalTopicHours" class="form-control" style="width: 100%;">
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeTopicEditModal()" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- General Semester Syllabus Upload Modal -->
+<div id="generalSyllabusModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="width: 100%; max-width: 520px; position: relative;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+        Upload Semester Syllabus Booklet
+      </h3>
+      <button type="button" onclick="closeGeneralSyllabusModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem; line-height: 1.45;">
+      Upload your university semester syllabus booklet or curriculum PDF/photo. ExamPilot analyzes all subjects, structures each unit and topic, and lets you add them directly into your curriculum.
+    </p>
+
+    <form method="POST" action="{{ url_for('main.syllabus_upload_general') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group" style="margin-bottom: 1rem;">
+        <label class="form-label" for="gen_syl_file">Syllabus File (PDF, PNG, JPG) *</label>
+        <input type="file" id="gen_syl_file" name="file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp" required>
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;">
+          Supports official university PDF syllabus booklets or photos of your syllabus sheets.
+        </p>
+      </div>
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label class="form-label" for="gen_syl_title">Document Title (Optional)</label>
+        <input type="text" id="gen_syl_title" name="title" class="form-control" placeholder="e.g. B.Tech Semester 5 Syllabus Booklet">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeGeneralSyllabusModal()" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+          <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Scan & Analyze Syllabus
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Subject-Specific Syllabus Upload Modal -->
+{% if selected_subject %}
+<div id="syllabusUploadModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="width: 100%; max-width: 500px; position: relative;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+        Upload Syllabus for {{ selected_subject.name }}
+      </h3>
+      <button type="button" onclick="closeSyllabusUploadModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <form method="POST" action="{{ url_for('main.syllabus_upload') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group" style="margin-bottom: 1rem;">
+        <label class="form-label" for="syl_file">Syllabus File (PDF, PNG, JPG) *</label>
+        <input type="file" id="syl_file" name="file" class="form-control" accept=".pdf,.png,.jpg,.jpeg,.webp" required>
+        <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.35rem;">
+          Upload your official curriculum PDF or photo of this subject's syllabus sheet.
+        </p>
+      </div>
+
+      <input type="hidden" name="subject_id" value="{{ selected_subject.id }}">
+
+      <div class="form-group" style="margin-bottom: 1.25rem;">
+        <label class="form-label" for="syl_title">Document Title (Optional)</label>
+        <input type="text" id="syl_title" name="title" class="form-control" placeholder="e.g. {{ selected_subject.name }} Syllabus">
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+        <button type="button" onclick="closeSyllabusUploadModal()" class="btn btn-secondary">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+          <svg style="width: 15px; height: 15px; margin-right: 0.35rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload & Scan Syllabus
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- Syllabus Booklet History Modal -->
+<div id="bookletHistoryModal" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+  <div class="card" style="width: 100%; max-width: 650px; max-height: 85vh; overflow-y: auto; position: relative;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <svg style="width: 20px; height: 20px; color: var(--primary-600);" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin: 0;">
+          Uploaded Syllabus History
+        </h3>
+      </div>
+      <button type="button" onclick="closeBookletHistoryModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+    </div>
+
+    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.25rem;">
+      All semester curriculum booklets and syllabi you have uploaded. Switch between them or view individual subjects.
+    </p>
+
+    {% if all_booklets and all_booklets|length > 0 %}
+      <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+        {% for b in all_booklets %}
+        <div style="border: 1px solid var(--border-light); border-radius: 8px; padding: 0.85rem 1rem; background-color: var(--bg-hover); display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+          <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.2rem;">
+              <strong style="font-size: 0.95rem; color: var(--text-primary);">{{ b.title or b.filename }}</strong>
+              {% if curriculum_booklet and curriculum_booklet.id == b.id %}
+              <span style="font-size: 0.7rem; font-weight: 700; background-color: #ECFDF5; color: #059669; border: 1px solid #A7F3D0; padding: 0.1rem 0.45rem; border-radius: 4px;">Active</span>
+              {% endif %}
+            </div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">
+              Uploaded {{ b.uploaded_at or 'Recently' }} &bull; {{ b.subjects|length if b.subjects else 0 }} Subjects Detected
+            </div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <a href="{{ url_for('main.syllabus', booklet_id=b.id, booklet=1) }}" class="btn btn-sm btn-primary" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">
+              View Syllabus
+            </a>
+            <form method="POST" action="{{ url_for('main.syllabus_booklet_delete', booklet_id=b.id) }}" style="margin: 0;" onsubmit="return confirm('Are you sure you want to remove this syllabus booklet from history?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sm btn-ghost" style="color: #EF4444; padding: 0.35rem 0.5rem;" title="Delete this booklet">
+                <svg style="width: 14px; height: 14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div style="text-align: center; padding: 2rem; color: var(--text-muted);">
+        No syllabus booklets uploaded yet.
+      </div>
+    {% endif %}
+
+    <div style="display: flex; justify-content: flex-end; margin-top: 1.25rem;">
+      <button type="button" onclick="closeBookletHistoryModal()" class="btn btn-secondary">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openTopicEditModal(topicId, title, desc, diff, hours) {
+  var modal = document.getElementById('topicEditModal');
+  var form = document.getElementById('topicEditForm');
+  form.action = '/syllabus/topics/' + topicId + '/edit';
+  document.getElementById('editModalTopicTitle').value = title;
+  document.getElementById('editModalTopicDesc').value = desc || '';
+  document.getElementById('editModalTopicDiff').value = diff || 'medium';
+  document.getElementById('editModalTopicHours').value = hours || '2.0';
+  modal.style.display = 'flex';
+}
+
+function closeTopicEditModal() {
+  document.getElementById('topicEditModal').style.display = 'none';
+}
+
+function openSyllabusUploadModal() {
+  var modal = document.getElementById('syllabusUploadModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeSyllabusUploadModal() {
+  var modal = document.getElementById('syllabusUploadModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function openGeneralSyllabusModal() {
+  var modal = document.getElementById('generalSyllabusModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeGeneralSyllabusModal() {
+  var modal = document.getElementById('generalSyllabusModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function openBookletHistoryModal() {
+  var modal = document.getElementById('bookletHistoryModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeBookletHistoryModal() {
+  var modal = document.getElementById('bookletHistoryModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function copySubjectSyllabus(key, btn) {
+  var el = document.getElementById('raw-subject-syllabus-' + key);
+  if (!el) return;
+  var text = (el.innerText || el.textContent || '').trim();
+  copyTextToClipboard(text, btn, 'Copy Syllabus');
+}
+
+function copyUnitSyllabus(key, btn) {
+  var el = document.getElementById('raw-unit-syllabus-' + key);
+  if (!el) return;
+  var text = (el.innerText || el.textContent || '').trim();
+  copyTextToClipboard(text, btn, 'Copy Unit');
+}
+
+function copyTextToClipboard(text, btn, originalLabel) {
+  if (!navigator.clipboard) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showCopySuccess(btn, originalLabel);
+    } catch (err) {
+      alert('Could not copy to clipboard.');
+    }
+    document.body.removeChild(ta);
+    return;
+  }
+  navigator.clipboard.writeText(text).then(function() {
+    showCopySuccess(btn, originalLabel);
+  }).catch(function() {
+    alert('Could not copy to clipboard.');
+  });
+}
+
+function showCopySuccess(btn, originalLabel) {
+  var span = btn.querySelector('span');
+  var prevText = span ? span.textContent : btn.textContent;
+  var prevBg = btn.style.backgroundColor;
+  var prevColor = btn.style.color;
+  var prevBorder = btn.style.borderColor;
+
+  if (span) {
+    span.textContent = '✓ Copied!';
+  } else {
+    btn.textContent = '✓ Copied!';
+  }
+  btn.style.backgroundColor = '#ECFDF5';
+  btn.style.color = '#059669';
+  btn.style.borderColor = '#A7F3D0';
+
+  setTimeout(function() {
+    if (span) {
+      span.textContent = originalLabel || prevText;
+    } else {
+      btn.textContent = originalLabel || prevText;
+    }
+    btn.style.backgroundColor = prevBg;
+    btn.style.color = prevColor;
+    btn.style.borderColor = prevBorder;
+  }, 2200);
+}
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    closeTopicEditModal();
+    closeSyllabusUploadModal();
+    closeGeneralSyllabusModal();
+    closeBookletHistoryModal();
+  }
+});
+</script>
+{% endblock %}
