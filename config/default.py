@@ -15,6 +15,9 @@ class BaseConfig:
     # Adapter Backends
     DATABASE_BACKEND = os.environ.get('DATABASE_BACKEND', 'sqlite').lower()
     DATABASE_PATH = os.environ.get('DATABASE_PATH', os.path.join(BASE_DIR, 'exampilot.db'))
+    CLOUDANT_API_KEY = os.environ.get('CLOUDANT_API_KEY', '')
+    CLOUDANT_URL = os.environ.get('CLOUDANT_URL', '')
+    CLOUDANT_DB_NAME = os.environ.get('CLOUDANT_DB_NAME', 'exampilot_db')
     
     STORAGE_BACKEND = os.environ.get('STORAGE_BACKEND', 'local').lower()
     UPLOAD_FOLDER = os.path.join(BASE_DIR, os.environ.get('UPLOAD_FOLDER', 'uploads'))

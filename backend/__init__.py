@@ -5,6 +5,7 @@ from flask_login import LoginManager
 from config import get_config
 from backend.utils.csrf import CSRFProtect
 from backend.adapters.database.sqlite_adapter import SQLiteDatabaseAdapter
+from backend.adapters.database.cloudant_adapter import CloudantDatabaseAdapter
 from backend.adapters.storage.local_storage_adapter import LocalStorageAdapter
 from backend.adapters.ai.local_rag_adapter import LocalRAGAdapter
 from backend.services.auth_service import AuthService
@@ -57,13 +58,22 @@ def create_app(config_class=None) -> Flask:
 
     # Initialize Adapters with strict validation
     db_backend = str(app.config.get('DATABASE_BACKEND') or 'sqlite').strip().lower()
-    if db_backend == 'sqlite':
+    cloudant_key = app.config.get('CLOUDANT_API_KEY')
+    cloudant_url = app.config.get('CLOUDANT_URL')
+
+    if db_backend == 'cloudant' or (cloudant_key and cloudant_url):
+        db_adapter = CloudantDatabaseAdapter(
+            api_key=cloudant_key,
+            url=cloudant_url,
+            db_name=app.config.get('CLOUDANT_DB_NAME', 'exampilot_db'),
+            sqlite_path=app.config['DATABASE_PATH']
+        )
+    elif db_backend == 'sqlite':
         db_adapter = SQLiteDatabaseAdapter(app.config['DATABASE_PATH'])
     else:
         raise ValueError(
             f"Unsupported DATABASE_BACKEND '{db_backend}'. "
-            f"ExamPilot currently supports 'sqlite' in local environment. "
-            f"Alternate backends (e.g. Cloudant, Postgres) are not configured in this development phase."
+            f"ExamPilot currently supports 'sqlite' and 'cloudant' backends."
         )
     
     # Bootstrap schema non-destructively
